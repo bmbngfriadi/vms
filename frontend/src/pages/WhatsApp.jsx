@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   RefreshCw,
   RotateCcw,
+  Unplug,
   Power,
   Send,
   Loader2,
@@ -25,7 +26,8 @@ export default function WhatsApp() {
   const [status, setStatus] = useState(null);
   const [logs, setLogs] = useState([]);
   const [recipients, setRecipients] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState(null);
+  const busy = Boolean(busyAction);
   const [error, setError] = useState('');
   const [testPhone, setTestPhone] = useState('');
   const [testMsg, setTestMsg] = useState(
@@ -48,12 +50,16 @@ export default function WhatsApp() {
 
   useEffect(() => {
     loadAll();
-    const id = setInterval(loadStatus, 6000);
-    return () => clearInterval(id);
   }, []);
 
+  const pollMs = status?.status === 'CONNECTING' ? 2000 : 6000;
+  useEffect(() => {
+    const id = setInterval(loadStatus, pollMs);
+    return () => clearInterval(id);
+  }, [pollMs]);
+
   const reconnect = async () => {
-    setBusy(true);
+    setBusyAction('reconnect');
     setError('');
     try {
       await endpoints.waReconnect();
@@ -61,7 +67,7 @@ export default function WhatsApp() {
     } catch (err) {
       setError(errMsg(err));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -75,7 +81,7 @@ export default function WhatsApp() {
     });
     if (!ok) return;
 
-    setBusy(true);
+    setBusyAction('restart');
     setError('');
     try {
       await endpoints.waRestart();
@@ -83,7 +89,32 @@ export default function WhatsApp() {
     } catch (err) {
       setError(errMsg(err));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
+    }
+  };
+
+  const resetAndReconnect = async () => {
+    const ok = await confirm({
+      title: t('wa.reset_confirm_title', 'Reset & Koneksi Ulang WhatsApp'),
+      message: t(
+        'wa.reset_confirm_msg',
+        'Hapus seluruh data sesi WhatsApp yang tersimpan dan mulai koneksi baru? Anda perlu scan ulang kode QR dengan HP gateway.'
+      ),
+      confirmText: t('wa.reset_confirm_btn', 'Ya, Reset & Koneksi Ulang'),
+      cancelText: t('action.cancel', 'Batal'),
+      variant: 'warning'
+    });
+    if (!ok) return;
+
+    setBusyAction('reset');
+    setError('');
+    try {
+      await endpoints.waReset();
+      await loadStatus();
+    } catch (err) {
+      setError(errMsg(err));
+    } finally {
+      setBusyAction(null);
     }
   };
 
@@ -98,7 +129,7 @@ export default function WhatsApp() {
     });
     if (!ok) return;
 
-    setBusy(true);
+    setBusyAction('logout');
     setError('');
     try {
       await endpoints.waLogout();
@@ -106,13 +137,13 @@ export default function WhatsApp() {
     } catch (err) {
       setError(errMsg(err));
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
   const sendTest = async (e) => {
     e.preventDefault();
-    setBusy(true);
+    setBusyAction('test');
     setTestResult(null);
     try {
       await endpoints.waSendTest({ phone: testPhone, message: testMsg });
@@ -121,7 +152,7 @@ export default function WhatsApp() {
     } catch (err) {
       setTestResult({ ok: false, msg: errMsg(err) });
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   };
 
@@ -165,10 +196,10 @@ export default function WhatsApp() {
 
   const connected = status?.connected;
   const STATUS_LABEL = {
-    CONNECTED: 'Terhubung',
-    QR: 'Menunggu Scan QR',
-    CONNECTING: 'Menghubungkan…',
-    DISCONNECTED: 'Terputus'
+    CONNECTED: t('wa.status_connected', 'Terhubung'),
+    QR: t('wa.status_qr', 'Menunggu Scan QR'),
+    CONNECTING: t('wa.status_connecting', 'Menghubungkan…'),
+    DISCONNECTED: t('wa.status_disconnected', 'Terputus')
   };
 
   return (
@@ -192,6 +223,8 @@ export default function WhatsApp() {
               className={`badge border ${
                 connected
                   ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/50'
+                  : status?.status === 'DISCONNECTED'
+                  ? 'bg-red-100 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/50'
                   : 'bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900/50'
               }`}
             >
@@ -224,44 +257,76 @@ export default function WhatsApp() {
               </p>
             </div>
           ) : (
-            <div className="mt-4 flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
-              <AlertCircle className="text-amber-500 mt-0.5 shrink-0" size={16} />
-              <p className="text-xs leading-relaxed">
-                {status?.lastError
-                  ? `Koneksi terputus: ${status.lastError}`
-                  : 'Menunggu QR dari server…'}
-              </p>
+            <div className="mt-4 space-y-2">
+              <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                <AlertCircle className="text-amber-500 mt-0.5 shrink-0" size={16} />
+                <p className="text-xs leading-relaxed">
+                  {status?.lastError
+                    ? `Koneksi terputus: ${status.lastError}`
+                    : 'Menunggu QR dari server…'}
+                </p>
+              </div>
+              {status?.lastError && (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-2">
+                  {t(
+                    'wa.reset_hint',
+                    'Jika koneksi gagal berulang kali, gunakan Reset & Koneksi Ulang untuk menghapus sesi lama dan memindai QR baru.'
+                  )}
+                </p>
+              )}
             </div>
           )}
 
           {isAdmin && (
-            <div className="flex flex-wrap gap-2 mt-4">
-              <button
-                className="btn-ghost flex-1 text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
-                onClick={connected ? loadStatus : reconnect}
-                disabled={busy}
-              >
-                {busy ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
-                {connected ? 'Muat ulang' : t('wa.btn_reconnect', 'Muat ulang QR')}
-              </button>
+            <div className="mt-4 space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  className="btn-ghost text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
+                  onClick={connected ? loadStatus : reconnect}
+                  disabled={busy}
+                >
+                  {busyAction === 'reconnect' ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+                  {connected ? t('wa.btn_reload', 'Muat Ulang') : t('wa.btn_reconnect', 'Muat Ulang QR')}
+                </button>
 
-              {!connected && status?.lastError && (
                 <button
                   className="btn-ghost text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
                   onClick={hardRestart}
                   disabled={busy}
                 >
-                  <RotateCcw size={15} /> {t('wa.btn_restart', 'Sambung ulang')}
+                  {busyAction === 'restart' ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+                  {t('wa.btn_restart', 'Restart Gateway')}
                 </button>
-              )}
+              </div>
 
-              {connected && (
+              {connected ? (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    className="btn text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80 shadow-sm"
+                    onClick={resetAndReconnect}
+                    disabled={busy}
+                  >
+                    {busyAction === 'reset' ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}
+                    {t('wa.btn_reset', 'Reset & Koneksi Ulang')}
+                  </button>
+
+                  <button
+                    className="btn-danger text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
+                    onClick={logout}
+                    disabled={busy}
+                  >
+                    {busyAction === 'logout' ? <Loader2 size={15} className="animate-spin" /> : <Power size={15} />}
+                    {t('wa.btn_logout', 'Putuskan Sesi')}
+                  </button>
+                </div>
+              ) : (
                 <button
-                  className="btn-danger text-xs py-2.5 px-4 min-h-[42px] rounded-xl font-bold justify-center"
-                  onClick={logout}
+                  className="btn w-full text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80 shadow-sm"
+                  onClick={resetAndReconnect}
                   disabled={busy}
                 >
-                  <Power size={15} /> {t('wa.btn_logout', 'Putuskan Sesi')}
+                  {busyAction === 'reset' ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}
+                  {t('wa.btn_reset', 'Reset & Koneksi Ulang')}
                 </button>
               )}
             </div>

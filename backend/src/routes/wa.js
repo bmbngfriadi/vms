@@ -1,7 +1,7 @@
 import express from 'express';
 import prisma from '../db.js';
 import { authenticate, allow } from '../middleware/auth.js';
-import { wa, restartWhatsApp, logoutWhatsApp, reconnectIfNeeded, sendText } from '../wa/client.js';
+import { wa, restartWhatsApp, resetWhatsApp, logoutWhatsApp, reconnectIfNeeded, sendText } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
 
 const router = express.Router();
@@ -17,20 +17,42 @@ router.get('/status', authenticate, (_req, res) => {
 });
 
 router.post('/reconnect', authenticate, allow(['ADMIN']), async (_req, res) => {
-  // Aman dipanggil berulang: hanya menyambung bila memang belum terhubung
-  const started = await reconnectIfNeeded();
-  res.json({ ok: true, status: wa.status, started });
+  try {
+    // Aman dipanggil berulang: menyambung bila belum terhubung atau belum ada QR
+    const started = await reconnectIfNeeded();
+    res.json({ ok: true, status: wa.status, started });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Gagal memuat ulang koneksi WhatsApp' });
+  }
 });
 
 router.post('/restart', authenticate, allow(['ADMIN']), async (_req, res) => {
-  // Paksa tutup sesi lalu sambung ulang (untuk kondisi macet)
-  await restartWhatsApp();
-  res.json({ ok: true, status: wa.status });
+  try {
+    // Paksa tutup sesi lalu sambung ulang (untuk kondisi macet)
+    await restartWhatsApp();
+    res.json({ ok: true, status: wa.status });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Gagal me-restart gateway WhatsApp' });
+  }
+});
+
+router.post('/reset', authenticate, allow(['ADMIN']), async (_req, res) => {
+  try {
+    // Hapus kredensial sesi lama lalu sambung ulang untuk generate QR baru
+    await resetWhatsApp();
+    res.json({ ok: true, status: wa.status });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Gagal mereset sesi WhatsApp' });
+  }
 });
 
 router.post('/logout', authenticate, allow(['ADMIN']), async (_req, res) => {
-  await logoutWhatsApp();
-  res.json({ ok: true, status: wa.status });
+  try {
+    await logoutWhatsApp();
+    res.json({ ok: true, status: wa.status });
+  } catch (err) {
+    res.status(500).json({ error: err.message || 'Gagal memutuskan sesi WhatsApp' });
+  }
 });
 
 router.post('/test', authenticate, allow(['ADMIN']), async (req, res) => {

@@ -1,6 +1,9 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import makeWASocket, {
   useMultiFileAuthState,
   DisconnectReason,
+  fetchLatestWaWebVersion,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
   proto
@@ -60,12 +63,54 @@ export function recordMessage(msg) {
  * (penyebab error 440 "Stream Errored (conflict)").
  */
 let generation = 0;
+let openingGen = 0;
 let reconnectTimer = null;
 let reconnectAttempt = 0;
-let opening = false;
+let controlChain = Promise.resolve();
 
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS = 60000;
+
+function runExclusive(fn) {
+  const next = controlChain.then(fn, fn);
+  controlChain = next.catch(() => {});
+  return next;
+}
+
+/** Hapus isi folder kredensial WA tanpa menghapus mountpoint volume Docker. */
+function clearAuthState() {
+  try {
+    fs.mkdirSync(AUTH_PATH, { recursive: true });
+    for (const entry of fs.readdirSync(AUTH_PATH)) {
+      fs.rmSync(path.join(AUTH_PATH, entry), { recursive: true, force: true });
+    }
+  } catch (e) {
+    console.warn('[WA] Gagal membersihkan direktori auth:', e.message);
+  }
+  msgRetryCounterCache.flushAll();
+  messageStore.flushAll();
+}
+
+/** Ambil versi WA Web terbaru agar tidak ditolak dengan error 405 Connection Failure. */
+async function resolveWaVersion() {
+  try {
+    const waWeb = await fetchLatestWaWebVersion({ timeout: 8000 });
+    if (waWeb?.isLatest && Array.isArray(waWeb.version) && waWeb.version.length === 3) {
+      return waWeb.version;
+    }
+  } catch {
+    /* fallback */
+  }
+  try {
+    const baileys = await fetchLatestBaileysVersion({ timeout: 8000 });
+    if (Array.isArray(baileys?.version) && baileys.version.length === 3) {
+      return baileys.version;
+    }
+  } catch {
+    /* gunakan default bawaan Baileys */
+  }
+  return undefined;
+}
 
 export function normalizePhone(input) {
   if (!input) return null;
@@ -125,11 +170,13 @@ function teardownSocket(sock) {
   }
 }
 
-function scheduleReconnect(reason) {
+function scheduleReconnect(reason, overrideDelayMs) {
   if (reconnectTimer) return;
   const attempt = reconnectAttempt;
-  reconnectAttempt = Math.min(reconnectAttempt + 1, 10);
-  const delay = Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.min(attempt, 4));
+  if (overrideDelayMs === undefined) {
+    reconnectAttempt = Math.min(reconnectAttempt + 1, 10);
+  }
+  const delay = overrideDelayMs ?? Math.min(RECONNECT_MAX_MS, RECONNECT_BASE_MS * 2 ** Math.min(attempt, 4));
   console.warn(`[WA] Menjadwalkan sambung ulang dalam ${Math.round(delay / 1000)}s — ${reason}`);
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
@@ -137,16 +184,17 @@ function scheduleReconnect(reason) {
   }, delay);
 }
 
-export async function startWhatsApp() {
-  if (opening || wa.sock) return;
-  opening = true;
-  const gen = ++generation;
+export async function startWhatsApp(expectedGen) {
+  if (expectedGen !== undefined && expectedGen !== generation) return;
+  if (wa.sock || (openingGen && openingGen === generation)) return;
+  const gen = expectedGen ?? ++generation;
+  openingGen = gen;
 
   try {
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_PATH);
-    const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
+    const version = await resolveWaVersion();
 
-    // Dibatalkan (mis. logout/restart) selama menunggu state
+    // Dibatalkan (mis. logout/restart/reset) selama menunggu state
     if (gen !== generation) return;
 
     // Cache Signal Keys di memori untuk performa enkripsi & mencegah kegagalan sesi
@@ -224,6 +272,11 @@ export async function startWhatsApp() {
       }
     });
 
+    if (gen !== generation) {
+      teardownSocket(sock);
+      return;
+    }
+
     wa.sock = sock;
     wa.status = 'CONNECTING';
 
@@ -241,11 +294,13 @@ export async function startWhatsApp() {
       }
     });
   } catch (err) {
-    wa.status = 'DISCONNECTED';
-    wa.lastError = err.message;
-    scheduleReconnect('gagal membuka koneksi');
+    if (gen === generation) {
+      wa.status = 'DISCONNECTED';
+      wa.lastError = err.message;
+      scheduleReconnect('gagal membuka koneksi');
+    }
   } finally {
-    opening = false;
+    if (openingGen === gen) openingGen = 0;
   }
 }
 
@@ -270,6 +325,7 @@ async function handleUpdate(update, gen, sock) {
 
   if (connection === 'close') {
     const code = lastDisconnect?.error?.output?.statusCode;
+    const errMsgText = lastDisconnect?.error?.message || '';
     const loggedOut = code === DisconnectReason.loggedOut;
 
     teardownSocket(sock);
@@ -277,10 +333,43 @@ async function handleUpdate(update, gen, sock) {
     wa.phone = null;
 
     if (loggedOut) {
+      clearAuthState();
       wa.status = 'DISCONNECTED';
       wa.qrDataUrl = null;
-      wa.lastError = 'Sesi WhatsApp telah dihentikan. Scan QR untuk menghubungkan kembali.';
-      console.warn('[WA] Logged out — perlu scan QR ulang');
+      wa.qrRaw = null;
+      wa.lastError = 'Sesi WhatsApp telah dihentikan. Muat ulang QR atau Reset & Koneksi Ulang untuk menautkan perangkat.';
+      console.warn('[WA] Logged out — auth dibersihkan, perlu scan QR ulang');
+      return;
+    }
+
+    if (
+      code === DisconnectReason.badSession ||
+      code === DisconnectReason.multideviceMismatch ||
+      code === DisconnectReason.forbidden
+    ) {
+      wa.status = 'DISCONNECTED';
+      wa.qrDataUrl = null;
+      wa.qrRaw = null;
+      wa.lastError = `Sesi WhatsApp tidak valid (${code}). Gunakan "Reset & Koneksi Ulang" untuk membuat sesi QR baru.`;
+      console.warn(`[WA] Terminal session error (${code}) — menunggu reset manual`);
+      return;
+    }
+
+    if (code === DisconnectReason.restartRequired) {
+      wa.status = 'CONNECTING';
+      wa.lastError = 'Memulai ulang koneksi sesuai permintaan server WhatsApp…';
+      reconnectAttempt = 0;
+      scheduleReconnect('restartRequired', 1000);
+      return;
+    }
+
+    // Hentikan loop jika Connection Failure (405) berulang >= 3 kali agar user bisa langsung Reset & Koneksi Ulang
+    if ((code === 405 || /connection failure/i.test(errMsgText)) && reconnectAttempt >= 3) {
+      wa.status = 'DISCONNECTED';
+      wa.qrDataUrl = null;
+      wa.qrRaw = null;
+      wa.lastError = 'Koneksi ditolak WhatsApp (Connection Failure). Klik "Reset & Koneksi Ulang" untuk menghapus sesi lama dan scan QR baru.';
+      console.warn('[WA] Connection Failure berulang — auto-reconnect dihentikan');
       return;
     }
 
@@ -292,61 +381,115 @@ async function handleUpdate(update, gen, sock) {
     } else if (code === 428) {
       wa.lastError = 'Koneksi ditutup oleh server, mencoba menyambung ulang…';
     } else {
-      wa.lastError = lastDisconnect?.error?.message || `Koneksi ditutup (${code ?? 'tidak diketahui'})`;
+      wa.lastError = errMsgText || `Koneksi ditutup (${code ?? 'tidak diketahui'})`;
     }
 
-    console.warn(`[WA] Koneksi terputus (${code ?? 'unknown'})`);
+    console.warn(`[WA] Koneksi terputus (${code ?? 'unknown'}) — ${wa.lastError}`);
     scheduleReconnect(wa.lastError);
   }
 }
 
 /** Restart manual: tutup socket lama, beri jeda agar server melepas sesi, lalu buka satu socket baru. */
-export async function restartWhatsApp() {
-  clearReconnectTimer();
-  reconnectAttempt = 0;
-  generation += 1; // batalkan seluruh handler socket lama
+export function restartWhatsApp() {
+  return runExclusive(async () => {
+    clearReconnectTimer();
+    reconnectAttempt = 0;
+    const gen = ++generation; // batalkan seluruh handler socket lama
 
-  const old = wa.sock;
-  wa.sock = null;
-  teardownSocket(old);
+    const old = wa.sock;
+    wa.sock = null;
+    teardownSocket(old);
 
-  wa.status = 'CONNECTING';
-  wa.qrDataUrl = null;
-  wa.lastError = null;
+    wa.status = 'CONNECTING';
+    wa.qrDataUrl = null;
+    wa.qrRaw = null;
+    wa.lastError = null;
 
-  await new Promise((r) => setTimeout(r, 2000));
-  await startWhatsApp();
+    await new Promise((r) => setTimeout(r, 1500));
+    await startWhatsApp(gen);
+  });
 }
 
-export async function logoutWhatsApp() {
-  clearReconnectTimer();
-  reconnectAttempt = 0;
-  generation += 1;
+/** Reset total: tutup socket, hapus seluruh kredensial sesi wa_auth, lalu sambung ulang untuk QR baru. */
+export function resetWhatsApp() {
+  return runExclusive(async () => {
+    clearReconnectTimer();
+    reconnectAttempt = 0;
+    const gen = ++generation;
 
-  const old = wa.sock;
-  wa.sock = null;
+    const old = wa.sock;
+    wa.sock = null;
 
-  try {
-    if (old) await old.logout();
-  } catch {
-    /* ignore */
-  }
-  teardownSocket(old);
+    if (old) {
+      await Promise.race([
+        old.logout().catch(() => {}),
+        new Promise((r) => setTimeout(r, 2000))
+      ]);
+      teardownSocket(old);
+    }
 
-  wa.status = 'DISCONNECTED';
-  wa.qrDataUrl = null;
-  wa.qrRaw = null;
-  wa.phone = null;
-  wa.lastError = null;
+    clearAuthState();
+
+    wa.status = 'CONNECTING';
+    wa.qrDataUrl = null;
+    wa.qrRaw = null;
+    wa.phone = null;
+    wa.lastError = null;
+
+    await new Promise((r) => setTimeout(r, 1000));
+    await startWhatsApp(gen);
+  });
 }
 
-/** Dipakai tombol "Muat ulang QR": hanya menyambung bila memang sedang tidak terhubung. */
-export async function reconnectIfNeeded() {
-  if (wa.status === 'CONNECTED' || wa.sock) return false;
-  clearReconnectTimer();
-  reconnectAttempt = 0;
-  await startWhatsApp();
-  return true;
+export function logoutWhatsApp() {
+  return runExclusive(async () => {
+    clearReconnectTimer();
+    reconnectAttempt = 0;
+    generation += 1;
+
+    const old = wa.sock;
+    wa.sock = null;
+
+    if (old) {
+      await Promise.race([
+        old.logout().catch(() => {}),
+        new Promise((r) => setTimeout(r, 2000))
+      ]);
+      teardownSocket(old);
+    }
+
+    clearAuthState();
+
+    wa.status = 'DISCONNECTED';
+    wa.qrDataUrl = null;
+    wa.qrRaw = null;
+    wa.phone = null;
+    wa.lastError = null;
+  });
+}
+
+/** Dipakai tombol "Muat ulang QR": menyambung ulang jika belum terhubung atau macet tanpa QR. */
+export function reconnectIfNeeded() {
+  return runExclusive(async () => {
+    if (wa.status === 'CONNECTED' && wa.sock) return false;
+    if (wa.status === 'QR' && wa.qrDataUrl && wa.sock) return false;
+
+    clearReconnectTimer();
+    reconnectAttempt = 0;
+    const gen = ++generation;
+
+    const old = wa.sock;
+    wa.sock = null;
+    teardownSocket(old);
+
+    wa.status = 'CONNECTING';
+    wa.qrDataUrl = null;
+    wa.qrRaw = null;
+    wa.lastError = null;
+
+    await startWhatsApp(gen);
+    return true;
+  });
 }
 
 function assertConnected() {
