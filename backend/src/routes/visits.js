@@ -9,6 +9,7 @@ import { normalizePhone } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
 import * as msg from '../wa/messages.js';
 import { recognizeIdentityImage } from '../lib/ocr.js';
+import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 
 const router = express.Router();
 export const publicRouter = express.Router();
@@ -1472,44 +1473,48 @@ router.post('/:id/cancel', authenticate, requireFeature('visit.cancel', 'Anda ti
 
 router.get('/', authenticate, async (req, res) => {
   try {
+    if (!req.user.features?.['page.visits'] && !req.user.features?.['page.reports']) {
+      return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
+    }
+
     const { status, date, startDate, endDate, search, departmentId, page = 1, limit = 25 } = req.query;
     const take = Math.min(Math.max(parseInt(limit, 10) || 25, 1), 1000);
     const skip = (Math.max(parseInt(page, 10) || 1, 1) - 1) * take;
 
     const where = {};
+    const andClauses = [];
 
-    if (req.user.role === 'PIC') where.picUserId = req.user.id;
     if (status && status !== 'ALL') where.status = status;
     if (departmentId) where.departmentId = departmentId;
 
     if (startDate || endDate) {
       where.createdAt = {};
       if (startDate) {
-        const s = new Date(startDate);
-        s.setHours(0, 0, 0, 0);
-        where.createdAt.gte = s;
+        where.createdAt.gte = wibDayRange(startDate).start;
       }
       if (endDate) {
-        const e = new Date(endDate);
-        e.setHours(23, 59, 59, 999);
-        where.createdAt.lte = e;
+        where.createdAt.lte = wibDayRange(endDate).end;
       }
     } else if (date) {
-      const start = new Date(date);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(date);
-      end.setHours(23, 59, 59, 999);
-      where.createdAt = { gte: start, lte: end };
+      const { start, end } = wibDayRange(date);
+      andClauses.push({
+        OR: [
+          { createdAt: { gte: start, lte: end } },
+          { scheduledDate: { gte: start, lte: end } },
+          { checkInAt: { gte: start, lte: end } }
+        ]
+      });
     }
 
     if (search && String(search).trim()) {
-      const q = String(search).trim();
-      where.OR = [
-        { visitNumber: { contains: q, mode: 'insensitive' } },
-        { visitor: { fullName: { contains: q, mode: 'insensitive' } } },
-        { visitor: { company: { contains: q, mode: 'insensitive' } } },
-        { visitor: { phone: { contains: q } } }
-      ];
+      const searchOr = await buildVisitSearchOR(search);
+      if (searchOr) {
+        andClauses.push({ OR: searchOr });
+      }
+    }
+
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
     }
 
     const [rows, totalVisits, aggr] = await Promise.all([
@@ -1544,11 +1549,11 @@ router.get('/', authenticate, async (req, res) => {
 });
 
 router.get('/:id', authenticate, async (req, res) => {
+  if (!req.user.features?.['page.visits'] && !req.user.features?.['page.reports'] && !req.user.features?.['page.dashboard']) {
+    return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
+  }
   const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
   if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
-  if (req.user.role === 'PIC' && visit.picUserId !== req.user.id) {
-    return res.status(403).json({ error: 'Anda tidak memiliki akses ke kunjungan ini' });
-  }
   res.json(formatVisit(visit, req.user));
 });
 
@@ -1746,37 +1751,37 @@ router.delete(
 // DASHBOARD
 // ============================================================
 
-router.get('/stats/summary', authenticate, async (req, res) => {
+router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fitur Dashboard tidak aktif untuk akun Anda'), async (req, res) => {
   try {
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
-    const scope = req.user.role === 'PIC' ? { picUserId: req.user.id } : {};
-
-    const [waitingAggr, onsiteAggr, checkedOutAggr, todayAggr, byDepartment, recent, trend] = await Promise.all([
+    const [waitingAggr, onsiteAggr, checkedOutAggr, todayAggr, overallAggr, byDepartment, recent, trend] = await Promise.all([
       prisma.visit.aggregate({
-        where: { ...scope, status: { in: ['WAITING_VALIDATION', 'APPROVED'] } },
+        where: { status: { in: ['WAITING_VALIDATION', 'APPROVED'] } },
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.aggregate({
-        where: { ...scope, status: 'CHECKED_IN' },
+        where: { status: 'CHECKED_IN' },
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.aggregate({
-        where: { ...scope, status: 'CHECKED_OUT', checkOutAt: { gte: startOfDay } },
+        where: { status: 'CHECKED_OUT', checkOutAt: { gte: startOfDay } },
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.aggregate({
-        where: { ...scope, createdAt: { gte: startOfDay } },
+        where: { createdAt: { gte: startOfDay } },
+        _sum: { numberOfVisitors: true }
+      }),
+      prisma.visit.aggregate({
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.groupBy({
         by: ['departmentId'],
         _sum: { numberOfVisitors: true },
-        where: { ...scope, createdAt: { gte: startOfDay } }
+        where: { createdAt: { gte: startOfDay } }
       }),
       prisma.visit.findMany({
-        where: scope,
         include: VISIT_INCLUDE,
         orderBy: { createdAt: 'desc' },
         take: 8
@@ -1797,12 +1802,14 @@ router.get('/stats/summary', authenticate, async (req, res) => {
     const onsite = onsiteAggr._sum?.numberOfVisitors || 0;
     const checkedOutToday = checkedOutAggr._sum?.numberOfVisitors || 0;
     const todayTotal = todayAggr._sum?.numberOfVisitors || 0;
+    const overallTotal = overallAggr._sum?.numberOfVisitors || 0;
 
     res.json({
       waiting,
       onsite,
       checkedOutToday,
       todayTotal,
+      overallTotal,
       byDepartment: byDepartment
         .map((d) => ({ name: deptMap[d.departmentId] || '-', count: d._sum?.numberOfVisitors || 0 }))
         .sort((a, b) => b.count - a.count),
@@ -1824,19 +1831,14 @@ async function handleExcelExport(req, res) {
     const { startDate, endDate, status } = req.query;
     const where = {};
 
-    if (req.user.role === 'PIC') where.picUserId = req.user.id;
     if (status && status !== 'ALL') where.status = status;
     if (startDate || endDate) {
       where.createdAt = {};
       if (startDate) {
-        const s = new Date(startDate);
-        s.setHours(0, 0, 0, 0);
-        where.createdAt.gte = s;
+        where.createdAt.gte = wibDayRange(startDate).start;
       }
       if (endDate) {
-        const e = new Date(endDate);
-        e.setHours(23, 59, 59, 999);
-        where.createdAt.lte = e;
+        where.createdAt.lte = wibDayRange(endDate).end;
       }
     }
 

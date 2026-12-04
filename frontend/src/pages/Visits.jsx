@@ -156,7 +156,7 @@ export default function Visits() {
             <Search size={15} className="absolute left-3 top-2.5 text-slate-400 dark:text-slate-500" />
             <input
               className="input pl-9"
-              placeholder={t('visits.search_placeholder', 'Cari no. kunjungan, nama tamu, instansi...')}
+              placeholder={t('visits.search_placeholder', 'Cari nama, tanggal, badge, no. kunjungan...')}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);

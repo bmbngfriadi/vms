@@ -2,6 +2,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { authenticate, requireFeature } from '../middleware/auth.js';
 import { normalizeGuestNames } from './visits.js';
+import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 import * as msg from '../wa/messages.js';
 import { notify } from '../wa/notify.js';
 
@@ -189,23 +190,31 @@ router.get('/visits', authenticate, requireFeature('page.she_induction', 'Akses 
       where.status = { in: ['WAITING_VALIDATION', 'APPROVED'] };
     }
 
+    const andClauses = [];
+
     if (date) {
-      const s = new Date(date);
-      s.setHours(0, 0, 0, 0);
-      const e = new Date(date);
-      e.setHours(23, 59, 59, 999);
-      where.createdAt = { gte: s, lte: e };
+      const { start, end } = wibDayRange(date);
+      andClauses.push({
+        OR: [
+          { createdAt: { gte: start, lte: end } },
+          { scheduledDate: { gte: start, lte: end } },
+          { checkInAt: { gte: start, lte: end } }
+        ]
+      });
     }
 
     if (search && String(search).trim()) {
       const q = String(search).trim();
-      where.OR = [
-        { visitNumber: { contains: q, mode: 'insensitive' } },
-        { visitor: { fullName: { contains: q, mode: 'insensitive' } } },
-        { visitor: { company: { contains: q, mode: 'insensitive' } } },
-        { workDescription: { contains: q, mode: 'insensitive' } },
-        { purpose: { contains: q, mode: 'insensitive' } }
-      ];
+      const searchOr = await buildVisitSearchOR(q, [
+        { workDescription: { contains: q, mode: 'insensitive' } }
+      ]);
+      if (searchOr) {
+        andClauses.push({ OR: searchOr });
+      }
+    }
+
+    if (andClauses.length > 0) {
+      where.AND = andClauses;
     }
 
     const rows = await prisma.visit.findMany({

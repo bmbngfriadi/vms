@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Users, LogOut, CalendarDays, ScanLine, QrCode } from 'lucide-react';
+import { Clock, Users, LogOut, CalendarDays, ScanLine, QrCode, UserCheck } from 'lucide-react';
 import { endpoints, fmtTime, errMsg } from '../lib/api.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useAuth } from '../lib/auth.jsx';
@@ -101,7 +101,7 @@ export default function Dashboard() {
       {/* Modal QR Code Walk-in */}
       {showQrModal && <WalkInQrModal onClose={() => setShowQrModal(false)} />}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
         <Stat
           icon={Clock}
           label={t('dashboard.waiting_validation', 'Menunggu Validasi')}
@@ -125,6 +125,12 @@ export default function Dashboard() {
           label={t('dashboard.today_visitors', 'Total Hari Ini')}
           value={data.todayTotal}
           tone="red"
+        />
+        <Stat
+          icon={UserCheck}
+          label={t('dashboard.overall_visitors', 'Total Keseluruhan')}
+          value={data.overallTotal ?? 0}
+          tone="blue"
         />
       </div>
 
@@ -304,7 +310,8 @@ function Stat({ icon: Icon, label, value, tone }) {
     amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/40',
     emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-900/40',
     slate: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
-    red: 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/60 dark:border-brand-900/40'
+    red: 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/60 dark:border-brand-900/40',
+    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 dark:border-blue-900/40'
   };
   return (
     <div className="card p-4">
