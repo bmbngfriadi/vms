@@ -6,6 +6,7 @@ import makeWASocket, {
   fetchLatestWaWebVersion,
   fetchLatestBaileysVersion,
   makeCacheableSignalKeyStore,
+  Browsers,
   proto
 } from '@whiskeysockets/baileys';
 import NodeCache from '@cacheable/node-cache';
@@ -45,15 +46,71 @@ const messageStore = new NodeCache({
   useClones: false
 });
 
+const jidCache = new NodeCache({
+  stdTTL: 3600, // 1 jam
+  maxKeys: 2000,
+  useClones: false
+});
+
+const MSG_CACHE_FILE = path.join(AUTH_PATH, '_sent_messages.json');
+let persistedMsgs = [];
+let saveMsgTimer = null;
+
+function loadPersistedMessages() {
+  try {
+    if (!fs.existsSync(MSG_CACHE_FILE)) return;
+    const raw = fs.readFileSync(MSG_CACHE_FILE, 'utf8');
+    const list = JSON.parse(raw);
+    if (Array.isArray(list)) {
+      persistedMsgs = list.slice(-500);
+      for (const item of persistedMsgs) {
+        if (item?.id && item?.payload) {
+          messageStore.set(item.id, item.payload);
+          if (item.jid) messageStore.set(`${item.jid}:${item.id}`, item.payload);
+        }
+      }
+    }
+  } catch {
+    persistedMsgs = [];
+  }
+}
+
+function flushPersistedMessages() {
+  if (saveMsgTimer) return;
+  saveMsgTimer = setTimeout(() => {
+    saveMsgTimer = null;
+    try {
+      fs.mkdirSync(AUTH_PATH, { recursive: true });
+      fs.writeFileSync(MSG_CACHE_FILE, JSON.stringify(persistedMsgs.slice(-500)), 'utf8');
+    } catch {
+      /* ignore */
+    }
+  }, 1000);
+}
+
 export function recordMessage(msg) {
   if (!msg) return;
   const id = msg.key?.id || msg.id;
-  const payload = msg.message || msg;
-  if (id && payload) {
-    messageStore.set(id, payload);
-    if (msg.key?.remoteJid) {
-      messageStore.set(`${msg.key.remoteJid}:${id}`, payload);
-    }
+  const rawPayload = msg.message || msg;
+  if (!id || !rawPayload) return;
+
+  let serializable = rawPayload;
+  try {
+    serializable = proto.Message.toObject(rawPayload);
+  } catch {
+    serializable = rawPayload;
+  }
+
+  messageStore.set(id, serializable);
+  if (msg.key?.remoteJid) {
+    messageStore.set(`${msg.key.remoteJid}:${id}`, serializable);
+  }
+
+  if (msg.key?.fromMe !== false) {
+    persistedMsgs = persistedMsgs.filter((x) => x.id !== id);
+    persistedMsgs.push({ id, jid: msg.key?.remoteJid || null, payload: serializable });
+    if (persistedMsgs.length > 500) persistedMsgs = persistedMsgs.slice(-500);
+    flushPersistedMessages();
   }
 }
 
@@ -89,6 +146,8 @@ function clearAuthState() {
   }
   msgRetryCounterCache.flushAll();
   messageStore.flushAll();
+  jidCache.flushAll();
+  persistedMsgs = [];
 }
 
 /** Ambil versi WA Web terbaru agar tidak ditolak dengan error 405 Connection Failure. */
@@ -191,6 +250,7 @@ export async function startWhatsApp(expectedGen) {
   openingGen = gen;
 
   try {
+    loadPersistedMessages();
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_PATH);
     const version = await resolveWaVersion();
 
@@ -208,9 +268,12 @@ export async function startWhatsApp(expectedGen) {
       },
       logger,
       printQRInTerminal: false,
-      browser: ['VMS Cemindo Batam', 'Chrome', '1.0.0'],
+      browser: Browsers.ubuntu('Chrome'),
       syncFullHistory: false,
       markOnlineOnConnect: false,
+      connectTimeoutMs: 60000,
+      keepAliveIntervalMs: 25000,
+      shouldIgnoreJid: (jid) => jid?.endsWith('@broadcast') || jid === 'status@broadcast',
       msgRetryCounterCache,
       // Handler krusial untuk menyelesaikan "Waiting for this message"
       getMessage: async (key) => {
@@ -498,20 +561,55 @@ function assertConnected() {
   }
 }
 
-export async function sendText(phone, text) {
-  assertConnected();
+/**
+ * Pastikan JID penerima valid di WhatsApp dan Signal E2EE session-nya siap
+ * sebelum mengirim pesan (mencegah "Waiting for this message. This may take a while.").
+ */
+async function prepareRecipient(phone) {
   const jid = toJid(phone);
   if (!jid) throw new Error(`Nomor tidak valid: ${phone}`);
-  const result = await wa.sock.sendMessage(jid, { text });
+
+  let targetJid = jidCache.get(jid);
+  if (!targetJid && typeof wa.sock.onWhatsApp === 'function') {
+    try {
+      const [check] = await wa.sock.onWhatsApp(jid);
+      if (check && check.exists === false) {
+        throw new Error(`Nomor ${phone} tidak terdaftar di WhatsApp`);
+      }
+      if (check?.jid) {
+        targetJid = check.jid;
+        jidCache.set(jid, targetJid);
+      }
+    } catch (err) {
+      if (err.message?.includes('tidak terdaftar')) throw err;
+    }
+  }
+
+  targetJid = targetJid || jid;
+
+  if (typeof wa.sock.assertSessions === 'function') {
+    try {
+      await wa.sock.assertSessions([targetJid], false);
+    } catch {
+      /* lanjutkan pengiriman; sendMessage tetap mencoba assert internal */
+    }
+  }
+
+  return targetJid;
+}
+
+export async function sendText(phone, text) {
+  assertConnected();
+  const targetJid = await prepareRecipient(phone);
+  const result = await wa.sock.sendMessage(targetJid, { text });
   recordMessage(result);
   return result;
 }
 
 export async function sendImage(phone, buffer, caption) {
   assertConnected();
-  const jid = toJid(phone);
-  if (!jid) throw new Error(`Nomor tidak valid: ${phone}`);
-  const result = await wa.sock.sendMessage(jid, { image: buffer, caption });
+  const targetJid = await prepareRecipient(phone);
+  const result = await wa.sock.sendMessage(targetJid, { image: buffer, caption });
   recordMessage(result);
   return result;
 }

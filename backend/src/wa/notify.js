@@ -79,6 +79,11 @@ async function drain() {
     if (!sent) {
       console.warn(`[Notify] GAGAL kirim ${job.type} ke ${job.recipient}: ${lastError}`);
     }
+
+    // Jeda singkat antar pesan agar sesi enkripsi E2EE & rate limit WhatsApp tetap stabil
+    if (queue.length > 0) {
+      await sleep(1200);
+    }
   }
 
   running = false;
