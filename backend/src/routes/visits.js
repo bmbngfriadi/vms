@@ -71,7 +71,13 @@ const activeToken = (visit, type) => {
   return list.length ? list[0] : null;
 };
 
-export function normalizeGuestNames(guestNames, fallbackName = '', fallbackBadge = '', count = 1) {
+export function normalizeGuestNames(
+  guestNames,
+  fallbackName = '',
+  fallbackBadge = '',
+  count = 1,
+  fallbackIdentityNumber = ''
+) {
   const targetCount = Math.max(1, parseInt(count, 10) || 1);
   let list = [];
 
@@ -83,14 +89,20 @@ export function normalizeGuestNames(guestNames, fallbackName = '', fallbackBadge
         return {
           name: clean || (idx === 0 ? (fallbackName || 'Tamu 1') : `Tamu ${idx + 1}`),
           badge: idx === 0 ? (fallbackBadge || '') : '',
+          identityType: idx === 0 && fallbackIdentityNumber ? 'KTP' : '',
+          identityNumber: idx === 0 ? (fallbackIdentityNumber || '') : '',
           isLeader: idx === 0
         };
       }
       let rawName = (g?.name || '').trim();
       if (rawName === '[object Object]' || rawName === 'null' || rawName === 'undefined') rawName = '';
+      const idNum = String(g?.identityNumber || '').trim() || (idx === 0 ? (fallbackIdentityNumber || '') : '');
+      const idType = String(g?.identityType || '').trim() || (idNum ? 'KTP' : '');
       return {
         name: rawName || (idx === 0 ? (fallbackName || 'Tamu 1') : `Tamu ${idx + 1}`),
         badge: g?.badge || (idx === 0 ? (fallbackBadge || '') : ''),
+        identityType: idType,
+        identityNumber: idNum,
         isLeader: g?.isLeader !== undefined ? g.isLeader : idx === 0
       };
     });
@@ -98,6 +110,8 @@ export function normalizeGuestNames(guestNames, fallbackName = '', fallbackBadge
     list = [{
       name: String(fallbackName).trim(),
       badge: fallbackBadge || '',
+      identityType: fallbackIdentityNumber ? 'KTP' : '',
+      identityNumber: fallbackIdentityNumber || '',
       isLeader: true
     }];
   }
@@ -107,6 +121,8 @@ export function normalizeGuestNames(guestNames, fallbackName = '', fallbackBadge
     list.push({
       name: `Tamu ${list.length + 1}`,
       badge: '',
+      identityType: '',
+      identityNumber: '',
       isLeader: list.length === 0
     });
   }
@@ -122,11 +138,12 @@ function processCheckInBadges(existing, badgeNumber, badges, inputGuestNames) {
     Array.isArray(inputGuestNames) ? inputGuestNames.length : 0
   );
 
+  const existingList = Array.isArray(existing.guestNames) ? existing.guestNames : [];
   let namesSource = [];
   if (Array.isArray(inputGuestNames) && inputGuestNames.length > 0) {
     namesSource = inputGuestNames;
-  } else if (Array.isArray(existing.guestNames) && existing.guestNames.length > 0) {
-    namesSource = existing.guestNames;
+  } else if (existingList.length > 0) {
+    namesSource = existingList;
   } else if (existing.visitor?.fullName) {
     namesSource = [existing.visitor.fullName];
   }
@@ -134,8 +151,11 @@ function processCheckInBadges(existing, badgeNumber, badges, inputGuestNames) {
   const updatedGuestNames = [];
   for (let i = 0; i < totalCount; i++) {
     const raw = namesSource[i];
+    const prev = existingList[i];
     let name = '';
     let existingBadge = '';
+    let identityType = typeof prev === 'object' && prev ? (prev.identityType || '') : '';
+    let identityNumber = typeof prev === 'object' && prev ? (prev.identityNumber || '') : '';
     let isLeader = i === 0;
 
     if (typeof raw === 'string') {
@@ -143,7 +163,14 @@ function processCheckInBadges(existing, badgeNumber, badges, inputGuestNames) {
     } else if (typeof raw === 'object' && raw) {
       name = (raw.name || '').trim();
       existingBadge = raw.badge || '';
+      if (raw.identityType) identityType = String(raw.identityType).trim();
+      if (raw.identityNumber) identityNumber = String(raw.identityNumber).trim();
       if (raw.isLeader !== undefined) isLeader = raw.isLeader;
+    }
+
+    if (i === 0 && !identityNumber && existing.visitor?.identityNumber) {
+      identityNumber = existing.visitor.identityNumber;
+      if (!identityType) identityType = 'KTP';
     }
 
     if (!name) {
@@ -162,6 +189,8 @@ function processCheckInBadges(existing, badgeNumber, badges, inputGuestNames) {
     updatedGuestNames.push({
       name,
       badge,
+      identityType,
+      identityNumber,
       isLeader
     });
   }
@@ -190,7 +219,15 @@ function formatVisit(visit, viewer) {
     visit.guestNames,
     visit.visitor?.fullName,
     visit.badgeNumber,
-    visit.numberOfVisitors
+    visit.numberOfVisitors,
+    visit.visitor?.identityNumber || ''
+  ).map((g) =>
+    canSeeContact
+      ? g
+      : {
+          ...g,
+          identityNumber: ''
+        }
   );
 
   return {
@@ -763,10 +800,9 @@ const registerLimiter = rateLimit({
   message: { error: 'Terlalu banyak pendaftaran dari perangkat ini. Silakan coba lagi nanti.' }
 });
 
-// Helper parsing & validasi daftar nama tamu rombongan
-function parseGuestNames(leaderName, count, inputGuestNames) {
+// Helper parsing & validasi daftar nama & identitas tamu rombongan
+function parseGuestNames(leaderName, count, inputGuestNames, leaderIdentityNumber = '') {
   const total = Math.max(1, parseInt(count, 10) || 1);
-  const result = [String(leaderName || '').trim()];
   let rawList = [];
 
   if (Array.isArray(inputGuestNames)) {
@@ -780,16 +816,55 @@ function parseGuestNames(leaderName, count, inputGuestNames) {
     }
   }
 
+  const rawLeader = rawList[0];
+  const leaderIdNum =
+    String(leaderIdentityNumber || (typeof rawLeader === 'object' ? rawLeader?.identityNumber : '') || '').trim();
+  const leaderIdType =
+    (typeof rawLeader === 'object' && rawLeader?.identityType ? String(rawLeader.identityType).trim() : '') ||
+    (leaderIdNum ? 'KTP' : '');
+
+  const result = [
+    {
+      name: String(leaderName || '').trim(),
+      badge: '',
+      identityType: leaderIdType,
+      identityNumber: leaderIdNum,
+      isLeader: true
+    }
+  ];
+
   for (let i = 1; i < total; i++) {
-    const rawName = rawList[i];
-    let nameStr = typeof rawName === 'string' ? rawName.trim() : (rawName?.name ? String(rawName.name).trim() : '');
+    const rawItem = rawList[i];
+    const isObj = typeof rawItem === 'object' && rawItem !== null;
+    let nameStr = typeof rawItem === 'string' ? rawItem.trim() : (rawItem?.name ? String(rawItem.name).trim() : '');
     if (nameStr === '[object Object]' || nameStr === 'null' || nameStr === 'undefined') {
       nameStr = `Tamu ${i + 1}`;
     }
     if (!nameStr) {
       throw new Error(`Nama lengkap untuk Tamu ke-${i + 1} wajib diisi`);
     }
-    result.push(nameStr);
+
+    let idType = isObj && rawItem.identityType ? String(rawItem.identityType).trim() : '';
+    if (idType.toLowerCase() === 'others') {
+      const customType = rawItem.identityTypeCustom ? String(rawItem.identityTypeCustom).trim() : '';
+      if (!customType) {
+        throw new Error(`Jenis identitas lainnya untuk Tamu ke-${i + 1} wajib diisi`);
+      }
+      idType = customType;
+    }
+
+    const idNum = isObj && rawItem.identityNumber ? String(rawItem.identityNumber).trim() : '';
+    if (isObj && !idNum) {
+      throw new Error(`NIK / Nomor Identitas untuk Tamu ke-${i + 1} (${nameStr}) wajib diisi`);
+    }
+
+    result.push({
+      name: nameStr,
+      badge: '',
+      identityType: idType || (idNum ? 'KTP' : ''),
+      identityNumber: idNum,
+      isLeader: false
+    });
   }
 
   return { total, guestNames: result };
@@ -825,7 +900,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
 
     let parsedVisitors;
     try {
-      parsedVisitors = parseGuestNames(fullName, numberOfVisitors, guestNames);
+      parsedVisitors = parseGuestNames(fullName, numberOfVisitors, guestNames, identityNumber);
     } catch (valErr) {
       return res.status(400).json({ error: valErr.message });
     }
@@ -1299,7 +1374,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
 
     let parsedVisitors;
     try {
-      parsedVisitors = parseGuestNames(fullName, numberOfVisitors, guestNames);
+      parsedVisitors = parseGuestNames(fullName, numberOfVisitors, guestNames, identityNumber);
     } catch (valErr) {
       return res.status(400).json({ error: valErr.message });
     }
@@ -2173,7 +2248,8 @@ async function handleExcelExport(req, res) {
         v.guestNames,
         v.visitor?.fullName,
         v.badgeNumber,
-        v.numberOfVisitors
+        v.numberOfVisitors,
+        v.visitor?.identityNumber || ''
       );
 
       guests.forEach((g, gIdx) => {
@@ -2181,6 +2257,10 @@ async function handleExcelExport(req, res) {
         const isLeader = g.isLeader || gIdx === 0;
         const guestName = g.name || (isLeader ? (v.visitor?.fullName || '-') : `Tamu ${gIdx + 1}`);
         const guestBadge = g.badge || (isLeader ? (v.badgeNumber || '-') : '-');
+        const guestIdNumber = g.identityNumber || (isLeader ? (v.visitor?.identityNumber || '') : '');
+        const guestIdLabel = guestIdNumber
+          ? (g.identityType ? `${g.identityType}: ${guestIdNumber}` : guestIdNumber)
+          : '-';
         const roleText = isLeader
           ? 'Penanggung Jawab'
           : `Rekan Rombongan (${gIdx + 1}/${guests.length})`;
@@ -2200,7 +2280,7 @@ async function handleExcelExport(req, res) {
           guestName,
           roleText,
           guestBadge,
-          isLeader ? (v.visitor?.identityNumber || '-') : '-',
+          guestIdLabel,
           v.visitor?.company || '-',
           isLeader ? (v.visitor?.phone || '-') : '-',
           v.department?.name || '-',

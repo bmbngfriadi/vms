@@ -27,6 +27,15 @@ import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
 import { useTheme } from '../lib/theme.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 
+const IDENTITY_TYPES = ['KTP', 'SIM', 'Paspor', 'Others'];
+
+const emptyGuestEntry = () => ({
+  name: '',
+  identityType: 'KTP',
+  identityTypeCustom: '',
+  identityNumber: ''
+});
+
 const EMPTY = {
   fullName: '',
   phone: '',
@@ -40,7 +49,7 @@ const EMPTY = {
   destinationArea: 'OFFICE',
   workDescription: '',
   numberOfVisitors: 1,
-  guestNames: [''],
+  guestNames: [emptyGuestEntry()],
   vehiclePlate: ''
 };
 
@@ -128,9 +137,12 @@ export default function Register() {
     }
     setForm((curr) => {
       const next = { ...curr, [k]: val };
-      if (k === 'fullName') {
-        const names = [...(curr.guestNames || [''])];
-        names[0] = val;
+      if (k === 'fullName' || k === 'identityNumber') {
+        const names = [...(curr.guestNames || [emptyGuestEntry()])];
+        const first = typeof names[0] === 'object' && names[0] ? { ...names[0] } : emptyGuestEntry();
+        if (k === 'fullName') first.name = val;
+        if (k === 'identityNumber') first.identityNumber = val;
+        names[0] = first;
         next.guestNames = names;
       }
       return next;
@@ -141,8 +153,12 @@ export default function Register() {
     const raw = e.target.value;
     if (raw === '') {
       setForm((curr) => {
-        const names = [curr.fullName || ''];
-        return { ...curr, numberOfVisitors: '', guestNames: names };
+        const first = {
+          ...emptyGuestEntry(),
+          name: curr.fullName || '',
+          identityNumber: curr.identityNumber || ''
+        };
+        return { ...curr, numberOfVisitors: '', guestNames: [first] };
       });
       return;
     }
@@ -152,10 +168,16 @@ export default function Register() {
 
     const val = Math.max(1, Math.min(50, parsed));
     setForm((curr) => {
-      const names = [...(curr.guestNames || [''])];
-      names[0] = curr.fullName || '';
+      const names = [...(curr.guestNames || [emptyGuestEntry()])].map((g) =>
+        typeof g === 'object' && g ? { ...g } : { ...emptyGuestEntry(), name: String(g || '') }
+      );
+      names[0] = {
+        ...(names[0] || emptyGuestEntry()),
+        name: curr.fullName || '',
+        identityNumber: curr.identityNumber || ''
+      };
       while (names.length < val) {
-        names.push('');
+        names.push(emptyGuestEntry());
       }
       if (names.length > val) {
         names.length = val;
@@ -168,20 +190,36 @@ export default function Register() {
     setForm((curr) => {
       const val = parseInt(curr.numberOfVisitors, 10);
       if (!val || val < 1) {
-        const names = [curr.fullName || ''];
-        return { ...curr, numberOfVisitors: 1, guestNames: names };
+        const first = {
+          ...emptyGuestEntry(),
+          name: curr.fullName || '',
+          identityNumber: curr.identityNumber || ''
+        };
+        return { ...curr, numberOfVisitors: 1, guestNames: [first] };
       }
       return curr;
     });
   };
 
-  const handleCompanionNameChange = (index, value) => {
+  const handleCompanionChange = (index, field, value) => {
     setForm((curr) => {
-      const names = [...(curr.guestNames || [''])];
+      const names = [...(curr.guestNames || [emptyGuestEntry()])].map((g) =>
+        typeof g === 'object' && g ? { ...g } : { ...emptyGuestEntry(), name: String(g || '') }
+      );
       while (names.length < (Number(curr.numberOfVisitors) || 1)) {
-        names.push('');
+        names.push(emptyGuestEntry());
       }
-      names[index] = value;
+      const entry = { ...(names[index] || emptyGuestEntry()) };
+      if (field === 'identityNumber') {
+        entry.identityNumber = entry.identityType === 'KTP' ? value.replace(/\D/g, '') : value;
+      } else if (field === 'identityType') {
+        entry.identityType = value;
+        if (value !== 'Others') entry.identityTypeCustom = '';
+        if (value === 'KTP') entry.identityNumber = (entry.identityNumber || '').replace(/\D/g, '');
+      } else {
+        entry[field] = value;
+      }
+      names[index] = entry;
       return { ...curr, guestNames: names };
     });
   };
@@ -225,9 +263,24 @@ export default function Register() {
     }
     if (visitorsCount > 1) {
       for (let i = 1; i < visitorsCount; i++) {
-        const companionName = (form.guestNames?.[i] || '').trim();
+        const entry = form.guestNames?.[i] || emptyGuestEntry();
+        const companionName = (typeof entry === 'object' ? entry.name : entry || '').trim();
+        const companionIdType = typeof entry === 'object' ? entry.identityType || 'KTP' : 'KTP';
+        const companionIdCustom = typeof entry === 'object' ? (entry.identityTypeCustom || '').trim() : '';
+        const companionIdNum = typeof entry === 'object' ? (entry.identityNumber || '').trim() : '';
+
         if (!companionName) {
           setError(`Nama lengkap untuk Tamu ke-${i + 1} wajib diisi.`);
+          window.scrollTo({ top: 600, behavior: 'smooth' });
+          return;
+        }
+        if (companionIdType === 'Others' && !companionIdCustom) {
+          setError(`Jenis identitas lainnya untuk Tamu ke-${i + 1} (${companionName}) wajib diisi.`);
+          window.scrollTo({ top: 600, behavior: 'smooth' });
+          return;
+        }
+        if (!companionIdNum) {
+          setError(`NIK / Nomor Identitas untuk Tamu ke-${i + 1} (${companionName}) wajib diisi.`);
           window.scrollTo({ top: 600, behavior: 'smooth' });
           return;
         }
@@ -236,9 +289,23 @@ export default function Register() {
 
     setLoading(true);
     try {
-      const payloadGuestNames = [form.fullName.trim()];
+      const payloadGuestNames = [
+        {
+          name: form.fullName.trim(),
+          identityType: 'KTP',
+          identityNumber: (form.identityNumber || '').trim()
+        }
+      ];
       for (let i = 1; i < visitorsCount; i++) {
-        payloadGuestNames.push((form.guestNames?.[i] || '').trim());
+        const entry = form.guestNames?.[i] || emptyGuestEntry();
+        const companionIdType = typeof entry === 'object' ? entry.identityType || 'KTP' : 'KTP';
+        payloadGuestNames.push({
+          name: (typeof entry === 'object' ? entry.name : entry || '').trim(),
+          identityType: companionIdType,
+          identityTypeCustom:
+            companionIdType === 'Others' ? (entry.identityTypeCustom || '').trim() : '',
+          identityNumber: (typeof entry === 'object' ? entry.identityNumber || '' : '').trim()
+        });
       }
 
       const data = await endpoints.publicRegister({
@@ -813,12 +880,27 @@ export default function Register() {
                     {/* Tamu 2 s/d N: Rekan Tamu */}
                     {Array.from({ length: Math.max(0, (Number(form.numberOfVisitors) || 1) - 1) }).map((_, idx) => {
                       const companionIndex = idx + 1;
+                      const rawEntry = form.guestNames?.[companionIndex];
+                      const entry =
+                        typeof rawEntry === 'object' && rawEntry
+                          ? rawEntry
+                          : { ...emptyGuestEntry(), name: String(rawEntry || '') };
+                      const idType = entry.identityType || 'KTP';
+                      const idPlaceholder =
+                        idType === 'KTP'
+                          ? 'Masukkan 16 digit NIK KTP'
+                          : idType === 'SIM'
+                          ? 'Masukkan Nomor SIM'
+                          : idType === 'Paspor'
+                          ? 'Masukkan Nomor Paspor'
+                          : 'Masukkan Nomor Identitas';
+
                       return (
                         <div
                           key={companionIndex}
-                          className="p-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs"
+                          className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-2xs space-y-2.5"
                         >
-                          <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center justify-between">
                             <span className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
                               Tamu {companionIndex + 1} (Nama Lengkap Rekan) <span className="text-red-500">*</span>
                             </span>
@@ -826,14 +908,69 @@ export default function Register() {
                               Rekan Tamu {companionIndex}
                             </span>
                           </div>
+
                           <input
                             type="text"
                             required
                             className="input text-xs py-2 px-3 rounded-lg"
                             placeholder={`Masukkan nama lengkap rekan tamu ke-${companionIndex + 1}`}
-                            value={form.guestNames?.[companionIndex] || ''}
-                            onChange={(e) => handleCompanionNameChange(companionIndex, e.target.value)}
+                            value={entry.name || ''}
+                            onChange={(e) => handleCompanionChange(companionIndex, 'name', e.target.value)}
                           />
+
+                          {/* Jenis Identitas & NIK / Nomor Identitas Rekan */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div className="sm:col-span-1">
+                              <label className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                Jenis Identitas <span className="text-red-500">*</span>
+                              </label>
+                              <select
+                                className="input text-xs py-2 px-2.5 rounded-lg"
+                                value={idType}
+                                onChange={(e) => handleCompanionChange(companionIndex, 'identityType', e.target.value)}
+                                required
+                              >
+                                {IDENTITY_TYPES.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                NIK KTP / Nomor Identitas <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                inputMode={idType === 'KTP' ? 'numeric' : 'text'}
+                                className="input text-xs py-2 px-3 rounded-lg font-mono"
+                                placeholder={idPlaceholder}
+                                value={entry.identityNumber || ''}
+                                onChange={(e) => handleCompanionChange(companionIndex, 'identityNumber', e.target.value)}
+                              />
+                            </div>
+                          </div>
+
+                          {idType === 'Others' && (
+                            <div>
+                              <label className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                                Sebutkan Jenis Identitas Lainnya <span className="text-red-500">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                className="input text-xs py-2 px-3 rounded-lg"
+                                placeholder="Contoh: KITAS, ID Karyawan, Kartu Pelajar, dll."
+                                value={entry.identityTypeCustom || ''}
+                                onChange={(e) =>
+                                  handleCompanionChange(companionIndex, 'identityTypeCustom', e.target.value)
+                                }
+                              />
+                            </div>
+                          )}
                         </div>
                       );
                     })}
