@@ -37,6 +37,13 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       WA_AUTH_PATH: /app/wa_auth
       RUN_SEED: ${RUN_SEED:-true}
+      SMTP_ENABLED: ${SMTP_ENABLED:-true}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM_NAME: ${SMTP_FROM_NAME:-VMS System}
     # Backend cukup diakses via network internal oleh container app.
     # Jika butuh akses langsung dari host, gunakan port 5001
     ports:

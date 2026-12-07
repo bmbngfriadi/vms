@@ -5,6 +5,8 @@ import { normalizeGuestNames } from './visits.js';
 import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 import * as msg from '../wa/messages.js';
 import { notify } from '../wa/notify.js';
+import { notifyEmail } from '../mail/notify.js';
+import { sheInductionAlertEmail } from '../mail/templates.js';
 
 const router = express.Router();
 
@@ -267,31 +269,39 @@ router.post(
       const sheUsers = await prisma.user.findMany({
         where: {
           isActive: true,
-          department: { code: 'SHE' },
-          phone: { not: null }
+          department: { code: 'SHE' }
         },
-        select: { phone: true, name: true }
+        select: { phone: true, email: true, name: true }
       });
 
-      const sheSetting = await prisma.setting.findUnique({
-        where: { key: 'she_notification_phone' }
-      });
+      const [shePhoneSetting, sheEmailSetting] = await Promise.all([
+        prisma.setting.findUnique({ where: { key: 'she_notification_phone' } }),
+        prisma.setting.findUnique({ where: { key: 'she_notification_email' } })
+      ]);
 
-      const recipients = new Set();
-      if (sheSetting?.value) {
-        sheSetting.value.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => recipients.add(p));
+      const phoneRecipients = new Set();
+      if (shePhoneSetting?.value) {
+        shePhoneSetting.value.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => phoneRecipients.add(p));
       }
       sheUsers.forEach((u) => {
-        if (u.phone) recipients.add(u.phone);
+        if (u.phone) phoneRecipients.add(u.phone);
       });
 
-      if (recipients.size === 0) {
+      const emailRecipients = new Set();
+      if (sheEmailSetting?.value) {
+        sheEmailSetting.value.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean).forEach((e) => emailRecipients.add(e));
+      }
+      sheUsers.forEach((u) => {
+        if (u.email) emailRecipients.add(u.email.trim().toLowerCase());
+      });
+
+      if (phoneRecipients.size === 0 && emailRecipients.size === 0) {
         return res.status(400).json({
-          error: 'Belum ada nomor WhatsApp Tim SHE yang terdaftar. Silakan atur di Pengaturan WA SHE.'
+          error: 'Belum ada nomor WhatsApp atau alamat email Tim SHE yang terdaftar. Silakan atur di Pengaturan Notifikasi SHE.'
         });
       }
 
-      const messageText = msg.sheInductionAlert({
+      const alertPayload = {
         visitNumber: visit.visitNumber,
         guestName: visit.visitor?.fullName,
         guestNames: visit.guestNames,
@@ -303,22 +313,44 @@ router.post(
         checkInAt: visit.checkInAt || visit.createdAt,
         badge: visit.badgeNumber,
         sheUrl: sheInductionUrl(visit.visitNumber, req)
-      });
+      };
 
-      let sentCount = 0;
-      recipients.forEach((phone) => {
+      const messageText = msg.sheInductionAlert(alertPayload);
+      let waCount = 0;
+      phoneRecipients.forEach((phone) => {
         notify({
           visitId: visit.id,
           recipient: phone,
           type: 'SHE_INDUCTION_ALERT',
           message: messageText
         });
-        sentCount++;
+        waCount++;
       });
+
+      const mailTpl = sheInductionAlertEmail(alertPayload);
+      let emailCount = 0;
+      emailRecipients.forEach((email) => {
+        if (
+          notifyEmail({
+            visitId: visit.id,
+            recipient: email,
+            type: 'SHE_INDUCTION_ALERT',
+            subject: mailTpl.subject,
+            text: mailTpl.text,
+            html: mailTpl.html
+          })
+        ) {
+          emailCount++;
+        }
+      });
+
+      const parts = [];
+      if (waCount > 0) parts.push(`${waCount} nomor WhatsApp`);
+      if (emailCount > 0) parts.push(`${emailCount} email`);
 
       res.json({
         ok: true,
-        message: `Notifikasi WhatsApp berhasil dikirim ke ${sentCount} nomor Tim SHE.`
+        message: `Notifikasi berhasil dikirim ke ${parts.join(' & ')} Tim SHE.`
       });
     } catch (err) {
       console.error('[SHE Resend WA] error:', err.message);
@@ -380,20 +412,21 @@ router.post(
 // ============================================================
 router.get('/settings', authenticate, requireFeature('page.she_induction', 'Akses ditolak'), async (req, res) => {
   try {
-    const setting = await prisma.setting.findUnique({
-      where: { key: 'she_notification_phone' }
-    });
-
-    const sheUsers = await prisma.user.findMany({
-      where: {
-        department: { code: 'SHE' },
-        isActive: true
-      },
-      select: { id: true, name: true, phone: true }
-    });
+    const [phoneSetting, emailSetting, sheUsers] = await Promise.all([
+      prisma.setting.findUnique({ where: { key: 'she_notification_phone' } }),
+      prisma.setting.findUnique({ where: { key: 'she_notification_email' } }),
+      prisma.user.findMany({
+        where: {
+          department: { code: 'SHE' },
+          isActive: true
+        },
+        select: { id: true, name: true, phone: true, email: true }
+      })
+    ]);
 
     res.json({
-      notificationPhone: setting?.value || '',
+      notificationPhone: phoneSetting?.value || '',
+      notificationEmail: emailSetting?.value || '',
       sheOfficers: sheUsers
     });
   } catch (err) {
@@ -404,16 +437,28 @@ router.get('/settings', authenticate, requireFeature('page.she_induction', 'Akse
 
 router.post('/settings', authenticate, requireFeature('page.she_induction', 'Akses ditolak'), async (req, res) => {
   try {
-    const { notificationPhone } = req.body || {};
-    const val = typeof notificationPhone === 'string' ? notificationPhone.trim() : '';
+    const { notificationPhone, notificationEmail } = req.body || {};
+    const phoneVal = typeof notificationPhone === 'string' ? notificationPhone.trim() : '';
+    const emailVal = typeof notificationEmail === 'string' ? notificationEmail.trim() : '';
 
-    await prisma.setting.upsert({
-      where: { key: 'she_notification_phone' },
-      update: { value: val },
-      create: { key: 'she_notification_phone', value: val }
-    });
+    await Promise.all([
+      prisma.setting.upsert({
+        where: { key: 'she_notification_phone' },
+        update: { value: phoneVal },
+        create: { key: 'she_notification_phone', value: phoneVal }
+      }),
+      ...(notificationEmail !== undefined
+        ? [
+            prisma.setting.upsert({
+              where: { key: 'she_notification_email' },
+              update: { value: emailVal },
+              create: { key: 'she_notification_email', value: emailVal }
+            })
+          ]
+        : [])
+    ]);
 
-    res.json({ ok: true, notificationPhone: val });
+    res.json({ ok: true, notificationPhone: phoneVal, notificationEmail: emailVal });
   } catch (err) {
     console.error('[SHE Save Settings] error:', err.message);
     res.status(500).json({ error: 'Gagal menyimpan pengaturan notifikasi SHE' });

@@ -30,6 +30,7 @@ import { useI18n } from '../lib/i18n.jsx';
 const EMPTY = {
   fullName: '',
   phone: '',
+  email: '',
   company: '',
   identityNumber: '',
   identityPhoto: '',
@@ -445,6 +446,20 @@ export default function Register() {
                   />
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                     {t('register.phone_hint', 'Barcode & notifikasi dikirim ke nomor ini.')}
+                  </p>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="label">{t('register.email', 'Email Tamu (Opsional)')}</label>
+                  <input
+                    type="email"
+                    className="input text-sm py-2.5 px-3 rounded-xl"
+                    value={form.email}
+                    onChange={set('email')}
+                    placeholder="nama@perusahaan.com"
+                  />
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    {t('register.email_hint', 'Jika diisi, QR Code pass & notifikasi kunjungan juga dikirim ke email ini.')}
                   </p>
                 </div>
 

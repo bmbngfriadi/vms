@@ -8,6 +8,9 @@ import { authenticate, allow, requireFeature } from '../middleware/auth.js';
 import { normalizePhone } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
 import * as msg from '../wa/messages.js';
+import { normalizeEmail } from '../mail/client.js';
+import { notifyEmail } from '../mail/notify.js';
+import * as mailTpl from '../mail/templates.js';
 import { recognizeIdentityImage } from '../lib/ocr.js';
 import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 
@@ -56,7 +59,7 @@ async function generateVisitNumber() {
 const VISIT_INCLUDE = {
   visitor: true,
   department: { select: { id: true, name: true, code: true } },
-  picUser: { select: { id: true, name: true, phone: true } },
+  picUser: { select: { id: true, name: true, phone: true, email: true } },
   checkInBy: { select: { id: true, name: true } },
   checkOutBy: { select: { id: true, name: true } },
   inductionBy: { select: { id: true, name: true } },
@@ -198,6 +201,7 @@ function formatVisit(visit, viewer) {
     visitorName: visit.visitor?.fullName || '-',
     company: visit.visitor?.company || null,
     phone: canSeeContact ? visit.visitor?.phone : null,
+    email: canSeeContact ? visit.visitor?.email || null : null,
     identityNumber: canSeeContact ? visit.visitor?.identityNumber : null,
     identityPhoto: visit.identityPhoto || visit.visitor?.identityPhoto || null,
     department: visit.department,
@@ -244,22 +248,46 @@ async function notifyCheckIn(visit, req) {
   const picName = visit.picUser?.name || visit.picNameManual || '-';
 
   const outToken = activeToken(visit, 'CHECK_OUT');
-  if (outToken && guest?.phone) {
-    notify({
-      visitId: visit.id,
-      recipient: guest.phone,
-      type: 'GUEST_CHECKIN_PASS',
-      message: msg.guestCheckOutPass({
+  if (outToken && (guest?.phone || guest?.email)) {
+    const outUrl = passUrl(outToken.token, req);
+    const outQrBuf = await qrImageBuffer(outUrl);
+
+    if (guest?.phone) {
+      notify({
+        visitId: visit.id,
+        recipient: guest.phone,
+        type: 'GUEST_CHECKIN_PASS',
+        message: msg.guestCheckOutPass({
+          name: guest.fullName,
+          visitNumber: visit.visitNumber,
+          checkInAt: visit.checkInAt,
+          purpose: visit.purpose,
+          passUrl: outUrl,
+          guestNames: visit.guestNames,
+          badge: visit.badgeNumber
+        }),
+        imageBuffer: outQrBuf
+      });
+    }
+
+    if (guest?.email) {
+      const tpl = mailTpl.guestCheckOutPassEmail({
         name: guest.fullName,
         visitNumber: visit.visitNumber,
         checkInAt: visit.checkInAt,
         purpose: visit.purpose,
-        passUrl: passUrl(outToken.token, req),
+        passUrl: outUrl,
         guestNames: visit.guestNames,
-        badge: visit.badgeNumber
-      }),
-      imageBuffer: await qrImageBuffer(passUrl(outToken.token, req))
-    });
+        badge: visit.badgeNumber,
+        qrBuffer: outQrBuf
+      });
+      notifyEmail({
+        visitId: visit.id,
+        recipient: guest.email,
+        type: 'GUEST_CHECKIN_PASS',
+        ...tpl
+      });
+    }
   }
 
   if (visit.picUser?.phone) {
@@ -281,24 +309,57 @@ async function notifyCheckIn(visit, req) {
     });
   }
 
-  const mgmt = await managementRecipients();
-  mgmt.forEach((m) => {
-    notify({
-      visitId: visit.id,
-      recipient: m.phone,
-      type: 'MGMT_ARRIVAL',
-      message: msg.managementArrival({
-        guestName: guest.fullName,
-        company: guest.company,
-        department: dept,
-        picName,
-        purpose: visit.purpose,
-        visitNumber: visit.visitNumber,
-        checkInAt: visit.checkInAt,
-        count: visit.numberOfVisitors,
-        guestNames: visit.guestNames
-      })
+  if (visit.picUser?.email) {
+    const tpl = mailTpl.picGuestArrivedEmail({
+      picName,
+      guestName: guest.fullName,
+      company: guest.company,
+      department: dept,
+      purpose: visit.purpose,
+      visitNumber: visit.visitNumber,
+      checkInAt: visit.checkInAt,
+      badge: visit.badgeNumber,
+      guestNames: visit.guestNames
     });
+    notifyEmail({
+      visitId: visit.id,
+      recipient: visit.picUser.email,
+      type: 'PIC_ARRIVAL',
+      ...tpl
+    });
+  }
+
+  const mgmt = await managementRecipients();
+  const mgmtPayload = {
+    guestName: guest.fullName,
+    company: guest.company,
+    department: dept,
+    picName,
+    purpose: visit.purpose,
+    visitNumber: visit.visitNumber,
+    checkInAt: visit.checkInAt,
+    count: visit.numberOfVisitors,
+    guestNames: visit.guestNames,
+    badge: visit.badgeNumber
+  };
+  const mgmtMailTpl = mailTpl.managementArrivalEmail(mgmtPayload);
+  mgmt.forEach((m) => {
+    if (m.phone) {
+      notify({
+        visitId: visit.id,
+        recipient: m.phone,
+        type: 'MGMT_ARRIVAL',
+        message: msg.managementArrival(mgmtPayload)
+      });
+    }
+    if (m.email) {
+      notifyEmail({
+        visitId: visit.id,
+        recipient: m.email,
+        type: 'MGMT_ARRIVAL',
+        ...mgmtMailTpl
+      });
+    }
   });
 
   // Notifikasi K3 khusus Tim SHE jika tamu memasuki area pabrik / melakukan pekerjaan lapangan
@@ -307,42 +368,62 @@ async function notifyCheckIn(visit, req) {
       const sheUsers = await prisma.user.findMany({
         where: {
           isActive: true,
-          department: { code: 'SHE' },
-          phone: { not: null }
+          department: { code: 'SHE' }
         },
-        select: { phone: true, name: true }
+        select: { phone: true, email: true, name: true }
       });
 
-      const sheSetting = await prisma.setting.findUnique({
-        where: { key: 'she_notification_phone' }
-      });
+      const [sheSetting, sheEmailSetting] = await Promise.all([
+        prisma.setting.findUnique({ where: { key: 'she_notification_phone' } }),
+        prisma.setting.findUnique({ where: { key: 'she_notification_email' } })
+      ]);
 
-      const recipients = new Set();
+      const phoneRecipients = new Set();
       if (sheSetting?.value) {
-        sheSetting.value.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => recipients.add(p));
+        sheSetting.value.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => phoneRecipients.add(p));
       }
       sheUsers.forEach((u) => {
-        if (u.phone) recipients.add(u.phone);
+        if (u.phone) phoneRecipients.add(u.phone);
       });
 
-      recipients.forEach((phone) => {
+      const emailRecipients = new Set();
+      if (sheEmailSetting?.value) {
+        sheEmailSetting.value.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean).forEach((e) => emailRecipients.add(e));
+      }
+      sheUsers.forEach((u) => {
+        if (u.email) emailRecipients.add(u.email.trim().toLowerCase());
+      });
+
+      const shePayload = {
+        visitNumber: visit.visitNumber,
+        guestName: guest.fullName,
+        guestNames: visit.guestNames,
+        company: guest.company,
+        department: dept,
+        picName,
+        purpose: visit.purpose,
+        workDescription: visit.workDescription,
+        checkInAt: visit.checkInAt,
+        badge: visit.badgeNumber,
+        sheUrl: sheInductionUrl(visit.visitNumber, req)
+      };
+
+      phoneRecipients.forEach((phone) => {
         notify({
           visitId: visit.id,
           recipient: phone,
           type: 'SHE_INDUCTION_ALERT',
-          message: msg.sheInductionAlert({
-            visitNumber: visit.visitNumber,
-            guestName: guest.fullName,
-            guestNames: visit.guestNames,
-            company: guest.company,
-            department: dept,
-            picName,
-            purpose: visit.purpose,
-            workDescription: visit.workDescription,
-            checkInAt: visit.checkInAt,
-            badge: visit.badgeNumber,
-            sheUrl: sheInductionUrl(visit.visitNumber, req)
-          })
+          message: msg.sheInductionAlert(shePayload)
+        });
+      });
+
+      const sheMail = mailTpl.sheInductionAlertEmail(shePayload);
+      emailRecipients.forEach((email) => {
+        notifyEmail({
+          visitId: visit.id,
+          recipient: email,
+          type: 'SHE_INDUCTION_ALERT',
+          ...sheMail
         });
       });
     } catch (sheErr) {
@@ -373,6 +454,24 @@ async function notifyCheckOut(visit) {
     });
   }
 
+  if (guest?.email) {
+    const tpl = mailTpl.guestCheckedOutEmail({
+      name: guest.fullName,
+      visitNumber: visit.visitNumber,
+      purpose: visit.purpose,
+      checkInAt: visit.checkInAt,
+      checkOutAt: visit.checkOutAt,
+      guestNames: visit.guestNames,
+      badge: visit.badgeNumber
+    });
+    notifyEmail({
+      visitId: visit.id,
+      recipient: guest.email,
+      type: 'GUEST_CHECKOUT',
+      ...tpl
+    });
+  }
+
   if (visit.picUser?.phone) {
     notify({
       visitId: visit.id,
@@ -387,30 +486,65 @@ async function notifyCheckOut(visit) {
         visitNumber: visit.visitNumber,
         checkInAt: visit.checkInAt,
         checkOutAt: visit.checkOutAt,
-        guestNames: visit.guestNames
+        guestNames: visit.guestNames,
+        badge: visit.badgeNumber
       })
     });
   }
 
-  const mgmt = await managementRecipients();
-  mgmt.forEach((m) => {
-    notify({
-      visitId: visit.id,
-      recipient: m.phone,
-      type: 'MGMT_DEPARTURE',
-      message: msg.managementDeparture({
-        guestName: guest.fullName,
-        company: guest.company,
-        department: dept,
-        picName,
-        purpose: visit.purpose,
-        visitNumber: visit.visitNumber,
-        checkInAt: visit.checkInAt,
-        checkOutAt: visit.checkOutAt,
-        count: visit.numberOfVisitors,
-        guestNames: visit.guestNames
-      })
+  if (visit.picUser?.email) {
+    const tpl = mailTpl.picGuestDepartedEmail({
+      picName,
+      guestName: guest.fullName,
+      company: guest.company,
+      department: dept,
+      purpose: visit.purpose,
+      visitNumber: visit.visitNumber,
+      checkInAt: visit.checkInAt,
+      checkOutAt: visit.checkOutAt,
+      guestNames: visit.guestNames,
+      badge: visit.badgeNumber
     });
+    notifyEmail({
+      visitId: visit.id,
+      recipient: visit.picUser.email,
+      type: 'PIC_DEPARTURE',
+      ...tpl
+    });
+  }
+
+  const mgmt = await managementRecipients();
+  const mgmtOutPayload = {
+    guestName: guest.fullName,
+    company: guest.company,
+    department: dept,
+    picName,
+    purpose: visit.purpose,
+    visitNumber: visit.visitNumber,
+    checkInAt: visit.checkInAt,
+    checkOutAt: visit.checkOutAt,
+    count: visit.numberOfVisitors,
+    guestNames: visit.guestNames,
+    badge: visit.badgeNumber
+  };
+  const mgmtOutMailTpl = mailTpl.managementDepartureEmail(mgmtOutPayload);
+  mgmt.forEach((m) => {
+    if (m.phone) {
+      notify({
+        visitId: visit.id,
+        recipient: m.phone,
+        type: 'MGMT_DEPARTURE',
+        message: msg.managementDeparture(mgmtOutPayload)
+      });
+    }
+    if (m.email) {
+      notifyEmail({
+        visitId: visit.id,
+        recipient: m.email,
+        type: 'MGMT_DEPARTURE',
+        ...mgmtOutMailTpl
+      });
+    }
   });
 
   // Notifikasi khusus Tim SHE jika tamu pekerjaan lapangan telah check-out (meninggalkan pabrik)
@@ -419,42 +553,62 @@ async function notifyCheckOut(visit) {
       const sheUsers = await prisma.user.findMany({
         where: {
           isActive: true,
-          department: { code: 'SHE' },
-          phone: { not: null }
+          department: { code: 'SHE' }
         },
-        select: { phone: true, name: true }
+        select: { phone: true, email: true, name: true }
       });
 
-      const sheSetting = await prisma.setting.findUnique({
-        where: { key: 'she_notification_phone' }
-      });
+      const [sheSetting, sheEmailSetting] = await Promise.all([
+        prisma.setting.findUnique({ where: { key: 'she_notification_phone' } }),
+        prisma.setting.findUnique({ where: { key: 'she_notification_email' } })
+      ]);
 
-      const recipients = new Set();
+      const phoneRecipients = new Set();
       if (sheSetting?.value) {
-        sheSetting.value.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => recipients.add(p));
+        sheSetting.value.split(',').map((p) => p.trim()).filter(Boolean).forEach((p) => phoneRecipients.add(p));
       }
       sheUsers.forEach((u) => {
-        if (u.phone) recipients.add(u.phone);
+        if (u.phone) phoneRecipients.add(u.phone);
       });
 
-      recipients.forEach((phone) => {
+      const emailRecipients = new Set();
+      if (sheEmailSetting?.value) {
+        sheEmailSetting.value.split(',').map((e) => e.trim().toLowerCase()).filter(Boolean).forEach((e) => emailRecipients.add(e));
+      }
+      sheUsers.forEach((u) => {
+        if (u.email) emailRecipients.add(u.email.trim().toLowerCase());
+      });
+
+      const sheOutPayload = {
+        visitNumber: visit.visitNumber,
+        guestName: guest.fullName,
+        guestNames: visit.guestNames,
+        company: guest.company,
+        department: dept,
+        picName,
+        purpose: visit.purpose,
+        workDescription: visit.workDescription,
+        checkInAt: visit.checkInAt,
+        checkOutAt: visit.checkOutAt,
+        badge: visit.badgeNumber
+      };
+
+      phoneRecipients.forEach((phone) => {
         notify({
           visitId: visit.id,
           recipient: phone,
           type: 'SHE_DEPARTURE_ALERT',
-          message: msg.sheDepartureAlert({
-            visitNumber: visit.visitNumber,
-            guestName: guest.fullName,
-            guestNames: visit.guestNames,
-            company: guest.company,
-            department: dept,
-            picName,
-            purpose: visit.purpose,
-            workDescription: visit.workDescription,
-            checkInAt: visit.checkInAt,
-            checkOutAt: visit.checkOutAt,
-            badge: visit.badgeNumber
-          })
+          message: msg.sheDepartureAlert(sheOutPayload)
+        });
+      });
+
+      const sheOutMail = mailTpl.sheDepartureAlertEmail(sheOutPayload);
+      emailRecipients.forEach((email) => {
+        notifyEmail({
+          visitId: visit.id,
+          recipient: email,
+          type: 'SHE_DEPARTURE_ALERT',
+          ...sheOutMail
         });
       });
     } catch (sheErr) {
@@ -585,6 +739,7 @@ publicRouter.post('/lookup-visitor', async (req, res) => {
         id: matched.id,
         fullName: matched.fullName,
         phone: matched.phone,
+        email: matched.email || '',
         company: matched.company || '',
         identityNumber: matched.identityNumber || '',
         identityPhoto: storedPhoto
@@ -645,6 +800,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
     const {
       fullName,
       phone,
+      email,
       company,
       identityNumber,
       identityPhoto,
@@ -660,6 +816,11 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
 
     if (!fullName || !phone || !departmentId || !picUserId || !purpose) {
       return res.status(400).json({ error: 'Nama, nomor WhatsApp, departemen, PIC, dan keperluan wajib diisi' });
+    }
+
+    const cleanEmail = email ? normalizeEmail(email) : null;
+    if (email && !cleanEmail) {
+      return res.status(400).json({ error: 'Format alamat email tidak valid' });
     }
 
     let parsedVisitors;
@@ -739,6 +900,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       visitor = await prisma.visitor.update({
         where: { id: matchedVisitor.id },
         data: {
+          email: cleanEmail || matchedVisitor.email,
           company: company ? company.trim() : matchedVisitor.company,
           identityNumber: finalNik || matchedVisitor.identityNumber,
           identityPhoto: finalPhoto || matchedVisitor.identityPhoto
@@ -749,6 +911,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         data: {
           fullName: fullName.trim(),
           phone: cleanPhone,
+          email: cleanEmail,
           company: company ? company.trim() : null,
           identityNumber: finalNik,
           identityPhoto: finalPhoto
@@ -787,6 +950,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
 
     const url = passUrl(token, req);
     const dataUrl = await qrDataUrl(url);
+    const walkInQrBuf = await qrImageBuffer(url);
 
     notify({
       visitId: visit.id,
@@ -801,8 +965,27 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         passUrl: url,
         guestNames: visit.guestNames
       }),
-      imageBuffer: await qrImageBuffer(url)
+      imageBuffer: walkInQrBuf
     });
+
+    if (visitor.email) {
+      const tpl = mailTpl.guestWalkInPassEmail({
+        name: visitor.fullName,
+        company: visitor.company,
+        visitNumber: visit.visitNumber,
+        department: dept.name,
+        purpose: visit.purpose,
+        passUrl: url,
+        guestNames: visit.guestNames,
+        qrBuffer: walkInQrBuf
+      });
+      notifyEmail({
+        visitId: visit.id,
+        recipient: visitor.email,
+        type: 'GUEST_WALKIN_PASS',
+        ...tpl
+      });
+    }
 
     res.status(201).json({
       visitNumber: visit.visitNumber,
@@ -1089,6 +1272,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
     const {
       fullName,
       phone,
+      email,
       company,
       identityNumber,
       identityPhoto,
@@ -1106,6 +1290,11 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
 
     if (!fullName || !phone || !purpose || !scheduledDate) {
       return res.status(400).json({ error: 'Nama tamu, nomor WhatsApp, keperluan, dan tanggal wajib diisi' });
+    }
+
+    const cleanEmail = email ? normalizeEmail(email) : null;
+    if (email && !cleanEmail) {
+      return res.status(400).json({ error: 'Format alamat email tamu tidak valid' });
     }
 
     let parsedVisitors;
@@ -1167,6 +1356,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
       visitor = await prisma.visitor.update({
         where: { id: matchedVisitor.id },
         data: {
+          email: cleanEmail || matchedVisitor.email,
           company: company ? company.trim() : matchedVisitor.company,
           identityNumber: finalNik || matchedVisitor.identityNumber,
           identityPhoto: finalPhoto || matchedVisitor.identityPhoto
@@ -1177,6 +1367,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         data: {
           fullName: fullName.trim(),
           phone: cleanPhone,
+          email: cleanEmail,
           company: company ? company.trim() : null,
           identityNumber: finalNik,
           identityPhoto: finalPhoto
@@ -1215,6 +1406,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
     });
 
     const url = passUrl(token, req);
+    const preRegQrBuf = await qrImageBuffer(url);
     notify({
       visitId: visit.id,
       recipient: cleanPhone,
@@ -1231,8 +1423,30 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         passUrl: url,
         guestNames: visit.guestNames
       }),
-      imageBuffer: await qrImageBuffer(url)
+      imageBuffer: preRegQrBuf
     });
+
+    if (visitor.email) {
+      const tpl = mailTpl.guestPreRegisteredPassEmail({
+        name: visitor.fullName,
+        company: visitor.company,
+        visitNumber: visit.visitNumber,
+        department: dept.name,
+        picName: pic.name,
+        purpose: visit.purpose,
+        date: when,
+        time: visit.expectedTime,
+        passUrl: url,
+        guestNames: visit.guestNames,
+        qrBuffer: preRegQrBuf
+      });
+      notifyEmail({
+        visitId: visit.id,
+        recipient: visitor.email,
+        type: 'GUEST_PREREGISTER_PASS',
+        ...tpl
+      });
+    }
 
     res.status(201).json({ ...formatVisit(visit, req.user), passUrl: url, qrDataUrl: await qrDataUrl(url) });
   } catch (err) {

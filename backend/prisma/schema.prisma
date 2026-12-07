@@ -92,6 +92,7 @@ model Visitor {
   id             String   @id @default(uuid())
   fullName       String   @map("full_name")
   phone          String
+  email          String?
   company        String?
   identityNumber String?  @map("identity_number")
   identityPhoto  String?  @map("identity_photo") @db.Text
@@ -178,6 +179,7 @@ model NotificationLog {
   id        String   @id @default(uuid())
   visitId   String?  @map("visit_id")
   visit     Visit?   @relation(fields: [visitId], references: [id], onDelete: SetNull)
+  channel   String   @default("WHATSAPP")
   recipient String
   type      String
   message   String   @db.Text
@@ -187,13 +189,15 @@ model NotificationLog {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@index([createdAt])
+  @@index([channel])
   @@map("notification_logs")
 }
 
 model ManagementRecipient {
   id        String   @id @default(uuid())
   name      String
-  phone     String
+  phone     String?
+  email     String?
   title     String?
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at")

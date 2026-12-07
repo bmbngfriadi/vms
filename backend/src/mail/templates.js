@@ -1,0 +1,488 @@
+const fmtDate = (d) =>
+  new Date(d).toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Jakarta'
+  });
+
+const fmtTime = (d) =>
+  new Date(d).toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta'
+  });
+
+function esc(str) {
+  return String(str ?? '-')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function formatDuration(checkInAt, checkOutAt) {
+  const mins = Math.max(0, Math.round((new Date(checkOutAt) - new Date(checkInAt)) / 60000));
+  return `${Math.floor(mins / 60)} jam ${mins % 60} menit`;
+}
+
+function formatGuestHtml(guestNames, fallbackName = '', badgeNumber = '') {
+  let list = [];
+  if (Array.isArray(guestNames) && guestNames.length > 0) {
+    list = guestNames
+      .map((g, idx) => {
+        if (typeof g === 'string') {
+          return { name: g.trim(), badge: idx === 0 ? badgeNumber || '' : '', isLeader: idx === 0 };
+        }
+        return {
+          name: (g?.name || '').trim(),
+          badge: g?.badge || (idx === 0 ? badgeNumber || '' : ''),
+          isLeader: g?.isLeader !== undefined ? g.isLeader : idx === 0
+        };
+      })
+      .filter((item) => item.name);
+  } else if (fallbackName) {
+    list = [{ name: String(fallbackName).trim(), badge: badgeNumber || '', isLeader: true }];
+  }
+
+  if (list.length === 0) return esc(fallbackName || '-');
+  if (list.length === 1) {
+    const item = list[0];
+    return `${esc(item.name)}${item.badge ? ` <span style="color:#64748b;font-size:12px;">(Badge: <b>${esc(item.badge)}</b>)</span>` : ''}`;
+  }
+
+  return `<ol style="margin:0;padding-left:18px;">${list
+    .map((item, idx) => {
+      const leader = idx === 0 || item.isLeader ? ' <span style="color:#64748b;font-size:11px;">(Penanggung Jawab)</span>' : '';
+      const badge = item.badge ? ` — Badge: <b>${esc(item.badge)}</b>` : '';
+      return `<li><b>${esc(item.name)}</b>${leader}${badge}</li>`;
+    })
+    .join('')}</ol>`;
+}
+
+function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = [], noteHtml = '', qrCid = null, ctaUrl = null, ctaLabel = null }) {
+  const tableRows = rows
+    .filter((r) => r && r.label)
+    .map(
+      (r) => `
+      <tr>
+        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;width:38%;vertical-align:top;">${esc(r.label)}</td>
+        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:13px;font-weight:600;vertical-align:top;">${r.rawHtml ? r.value : esc(r.value)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const qrBlock = qrCid
+    ? `<div style="margin:20px 0;text-align:center;padding:18px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;">
+        <img src="cid:${qrCid}" alt="QR Code Kunjungan" width="210" height="210" style="display:block;margin:0 auto;border:6px solid #ffffff;border-radius:8px;box-shadow:0 2px 8px rgba(15,23,42,0.08);" />
+        <p style="margin:10px 0 0;font-size:12px;color:#475569;">Tunjukkan QR Code ini kepada petugas Security di Pos 1.</p>
+      </div>`
+    : '';
+
+  const ctaBlock = ctaUrl
+    ? `<div style="margin:20px 0;text-align:center;">
+        <a href="${esc(ctaUrl)}" style="display:inline-block;background:${badgeColor};color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:11px 22px;border-radius:8px;">${esc(ctaLabel || 'Buka Aplikasi VMS')}</a>
+      </div>`
+    : '';
+
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${esc(title)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 2px 10px rgba(15,23,42,0.05);">
+          <tr>
+            <td style="background:#0f172a;padding:20px 24px;">
+              <div style="font-size:14px;font-weight:700;color:#ffffff;letter-spacing:0.3px;">PT CEMINDO GEMILANG Tbk</div>
+              <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Plant Batam — Visitor Management System (VMS)</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px;">
+              <div style="display:inline-block;background:${badgeColor};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;padding:4px 10px;border-radius:999px;text-transform:uppercase;">${esc(badgeText)}</div>
+              <h1 style="margin:12px 0 8px;font-size:19px;line-height:1.3;color:#0f172a;">${esc(title)}</h1>
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">${intro}</p>
+
+              ${
+                rows.length > 0
+                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">${tableRows}</table>`
+                  : ''
+              }
+
+              ${qrBlock}
+              ${ctaBlock}
+
+              ${
+                noteHtml
+                  ? `<div style="margin-top:18px;padding:12px 14px;background:#f8fafc;border-left:3px solid ${badgeColor};border-radius:4px;font-size:12.5px;line-height:1.6;color:#475569;">${noteHtml}</div>`
+                  : ''
+              }
+            </td>
+          </tr>
+          <tr>
+            <td style="background:#f8fafc;padding:14px 24px;border-top:1px solid #e2e8f0;text-align:center;">
+              <div style="font-size:11.5px;color:#64748b;">Pesan Otomatis · <b>VMS System</b> — PT Cemindo Gemilang Tbk, Plant Batam</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:3px;">Mohon tidak membalas langsung email ini.</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export function guestWalkInPassEmail({ name, company, visitNumber, department, purpose, guestNames, passUrl, qrBuffer }) {
+  const subject = `[VMS] Pendaftaran Kunjungan Walk-In — ${visitNumber}`;
+  const text = `Halo ${name}, pendaftaran kunjungan Anda (${visitNumber}) di PT Cemindo Gemilang Tbk - Plant Batam telah berhasil. Departemen: ${department}. Keperluan: ${purpose || '-'}. Tunjukkan QR Code terlampir kepada petugas Security di POS 1.`;
+  const html = renderLayout({
+    badgeText: 'Pendaftaran Walk-In',
+    badgeColor: '#059669',
+    title: 'Pendaftaran Kunjungan Berhasil',
+    intro: `Halo <b>${esc(name)}</b>, pendaftaran kedatangan Anda di kawasan pabrik <b>PT Cemindo Gemilang Tbk - Plant Batam</b> telah tercatat.`,
+    rows: [
+      { label: 'No. Registrasi', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name), rawHtml: true },
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen', value: department },
+      { label: 'Keperluan', value: purpose || '-' }
+    ],
+    qrCid: qrBuffer ? 'qrcode' : null,
+    ctaUrl: passUrl || null,
+    ctaLabel: 'Buka Pass Kunjungan Digital',
+    noteHtml:
+      '<b>Panduan Pos Security:</b><br/>1. Tunjukkan QR Code di atas kepada petugas Security di POS 1.<br/>2. Petugas akan memindai QR Code dan menyerahkan Badge Tamu.<br/>3. Wajib mematuhi standar K3 selama berada di kawasan pabrik.'
+  });
+  const attachments = qrBuffer ? [{ filename: `QR-${visitNumber}.png`, content: qrBuffer, cid: 'qrcode' }] : [];
+  return { subject, text, html, attachments };
+}
+
+export function guestPreRegisteredPassEmail({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, passUrl, qrBuffer }) {
+  const subject = `[VMS] Undangan Kunjungan Resmi — ${visitNumber}`;
+  const text = `Halo ${name}, Anda dijadwalkan berkunjung ke PT Cemindo Gemilang Tbk - Plant Batam pada ${fmtDate(date)} pukul ${time || '09:00'} WIB. No. Kunjungan: ${visitNumber}, Departemen: ${department}, PIC: ${picName || '-'}.`;
+  const html = renderLayout({
+    badgeText: 'Undangan Kunjungan',
+    badgeColor: '#2563eb',
+    title: 'Undangan Kunjungan Resmi',
+    intro: `Halo <b>${esc(name)}</b>, Anda telah dijadwalkan berkunjung ke kawasan pabrik <b>PT Cemindo Gemilang Tbk - Plant Batam</b>.`,
+    rows: [
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name), rawHtml: true },
+      { label: 'Hari, Tanggal', value: fmtDate(date) },
+      { label: 'Waktu Rencana', value: `${time || '09:00'} WIB` },
+      { label: 'Departemen', value: department },
+      { label: 'PIC Dituju', value: picName || '-' },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' }
+    ],
+    qrCid: qrBuffer ? 'qrcode' : null,
+    ctaUrl: passUrl || null,
+    ctaLabel: 'Buka Pass Kunjungan Digital',
+    noteHtml:
+      '<b>Petunjuk Kedatangan:</b><br/>1. Tunjukkan QR Code di atas kepada petugas Security saat tiba di gerbang pabrik.<br/>2. Harap hadir tepat waktu sesuai jadwal kunjungan.<br/>3. Gunakan pakaian rapi, sepatu tertutup, dan patuhi standar K3 pabrik.'
+  });
+  const attachments = qrBuffer ? [{ filename: `QR-${visitNumber}.png`, content: qrBuffer, cid: 'qrcode' }] : [];
+  return { subject, text, html, attachments };
+}
+
+export function guestCheckOutPassEmail({ name, visitNumber, checkInAt, purpose, guestNames, badge, passUrl, qrBuffer }) {
+  const subject = `[VMS] Check-In Berhasil & QR Check-Out — ${visitNumber}`;
+  const text = `Halo ${name}, kedatangan Anda (${visitNumber}) telah divalidasi masuk pada ${fmtTime(checkInAt)} WIB. Simpan QR Code terlampir untuk proses Check-Out saat meninggalkan kawasan pabrik.`;
+  const html = renderLayout({
+    badgeText: 'Check-In Berhasil',
+    badgeColor: '#059669',
+    title: 'Validasi Masuk (Check-In) Berhasil',
+    intro: `Halo <b>${esc(name)}</b>, kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di kawasan pabrik PT Cemindo Gemilang Tbk.`,
+    rows: [
+      { label: 'Status', value: 'Di Dalam Pabrik (Check-In)' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name, badge), rawHtml: true },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Lokasi', value: 'Kawasan Pabrik Plant Batam' }
+    ],
+    qrCid: qrBuffer ? 'qrcode' : null,
+    ctaUrl: passUrl || null,
+    ctaLabel: 'Buka QR Check-Out',
+    noteHtml:
+      '<b>Panduan Keluar (Check-Out):</b><br/>1. Simpan QR Code di atas dengan baik.<br/>2. QR Code ini <b>WAJIB</b> ditunjukkan kepada petugas Security saat keluar meninggalkan kawasan pabrik.<br/>3. Kembalikan Badge Tamu kepada petugas Security sebelum meninggalkan gerbang.'
+  });
+  const attachments = qrBuffer ? [{ filename: `QR-OUT-${visitNumber}.png`, content: qrBuffer, cid: 'qrcode' }] : [];
+  return { subject, text, html, attachments };
+}
+
+export function guestCheckedOutEmail({ name, visitNumber, checkInAt, checkOutAt, purpose, guestNames, badge }) {
+  const dur = formatDuration(checkInAt, checkOutAt);
+  const subject = `[VMS] Konfirmasi Check-Out Selesai — ${visitNumber}`;
+  const text = `Halo ${name}, kunjungan Anda (${visitNumber}) di PT Cemindo Gemilang Tbk - Plant Batam telah selesai. Masuk: ${fmtTime(checkInAt)} WIB, Keluar: ${fmtTime(checkOutAt)} WIB, Durasi: ${dur}. Terima kasih atas kunjungan Anda.`;
+  const html = renderLayout({
+    badgeText: 'Check-Out Selesai',
+    badgeColor: '#dc2626',
+    title: 'Kunjungan Anda Telah Selesai',
+    intro: `Halo <b>${esc(name)}</b>, kunjungan Anda di <b>PT Cemindo Gemilang Tbk - Plant Batam</b> telah resmi selesai.`,
+    rows: [
+      { label: 'Status', value: 'Telah Check-Out (Keluar)' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name, badge), rawHtml: true },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
+      { label: 'Total Durasi', value: dur }
+    ],
+    noteHtml: 'Terima kasih atas kunjungan Anda. Semoga urusan dan pertemuan Anda berjalan lancar. Utamakan selalu keselamatan dalam perjalanan.'
+  });
+  return { subject, text, html };
+}
+
+export function picGuestArrivedEmail({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames }) {
+  const subject = `[VMS] Tamu Anda Telah Tiba: ${guestName} (${visitNumber})`;
+  const text = `Halo ${picName}, tamu Anda ${guestName} (${company || 'Pribadi'}) telah check-in pada ${fmtTime(checkInAt)} WIB. No. Kunjungan: ${visitNumber}, Keperluan: ${purpose || '-'}. Mohon segera menemui tamu di area lobi.`;
+  const html = renderLayout({
+    badgeText: 'Tamu Telah Tiba',
+    badgeColor: '#059669',
+    title: 'Notifikasi Kedatangan Tamu',
+    intro: `Halo <b>${esc(picName)}</b>, tamu kunjungan Anda telah menyelesaikan validasi di Pos Security dan saat ini telah memasuki kawasan pabrik:`,
+    rows: [
+      { label: 'Status', value: 'Di Dalam Pabrik (Masuk)' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen', value: department },
+      { label: 'PIC Dituju', value: picName },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` }
+    ],
+    noteHtml: '<b>Tindakan Anda:</b> Mohon segera menemui atau berkoordinasi dengan tamu Anda di area lobi resepsionis.'
+  });
+  return { subject, text, html };
+}
+
+export function picGuestDepartedEmail({ picName, guestName, company, department, visitNumber, checkInAt, checkOutAt, purpose, guestNames, badge }) {
+  const dur = formatDuration(checkInAt, checkOutAt);
+  const subject = `[VMS] Tamu Anda Telah Keluar: ${guestName} (${visitNumber})`;
+  const text = `Halo ${picName}, tamu Anda ${guestName} (${company || 'Pribadi'}) telah check-out pada ${fmtTime(checkOutAt)} WIB (durasi ${dur}). No. Kunjungan: ${visitNumber}.`;
+  const html = renderLayout({
+    badgeText: 'Tamu Telah Keluar',
+    badgeColor: '#dc2626',
+    title: 'Notifikasi Tamu Keluar Pabrik',
+    intro: `Halo <b>${esc(picName)}</b>, kunjungan tamu Anda telah selesai dan tamu telah resmi meninggalkan kawasan pabrik:`,
+    rows: [
+      { label: 'Status', value: 'Telah Keluar Pabrik' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen', value: department || '-' },
+      { label: 'PIC Dituju', value: picName },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
+      { label: 'Total Durasi', value: dur }
+    ],
+    noteHtml: 'Seluruh riwayat kunjungan telah diarsipkan ke dalam sistem VMS.'
+  });
+  return { subject, text, html };
+}
+
+export function managementArrivalEmail({ guestName, company, department, picName, visitNumber, checkInAt, count, purpose, guestNames, badge }) {
+  const subject = `[VMS Monitoring] Tamu Masuk: ${guestName} — ${department} (${visitNumber})`;
+  const text = `Monitoring VMS: Tamu ${guestName} (${company || 'Pribadi'}, ${count || 1} orang) telah masuk kawasan pabrik pada ${fmtTime(checkInAt)} WIB menuju ${department} (PIC: ${picName || '-'}).`;
+  const html = renderLayout({
+    badgeText: 'Monitoring Masuk',
+    badgeColor: '#059669',
+    title: 'Laporan Operasional: Tamu Masuk Pabrik',
+    intro: 'Pemberitahuan operasional kedatangan tamu di kawasan pabrik PT Cemindo Gemilang Tbk - Plant Batam:',
+    rows: [
+      { label: 'Status', value: 'Masuk Kawasan Pabrik' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
+      { label: 'Jumlah Orang', value: `${count || 1} orang` },
+      { label: 'Departemen', value: department },
+      { label: 'PIC Dituju', value: picName || '-' },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Lokasi Area', value: 'POS 1' }
+    ]
+  });
+  return { subject, text, html };
+}
+
+export function managementDepartureEmail({ guestName, company, department, picName, visitNumber, checkInAt, checkOutAt, count, purpose, guestNames, badge }) {
+  const dur = formatDuration(checkInAt, checkOutAt);
+  const subject = `[VMS Monitoring] Tamu Keluar: ${guestName} — ${department} (${visitNumber})`;
+  const text = `Monitoring VMS: Tamu ${guestName} (${company || 'Pribadi'}, ${count || 1} orang) telah check-out pada ${fmtTime(checkOutAt)} WIB (durasi ${dur}).`;
+  const html = renderLayout({
+    badgeText: 'Monitoring Keluar',
+    badgeColor: '#dc2626',
+    title: 'Laporan Operasional: Tamu Telah Keluar',
+    intro: 'Pemberitahuan operasional tamu telah check-out dari kawasan pabrik PT Cemindo Gemilang Tbk - Plant Batam:',
+    rows: [
+      { label: 'Status', value: 'Telah Check-Out (Keluar)' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
+      { label: 'Jumlah Orang', value: `${count || 1} orang` },
+      { label: 'Departemen', value: department },
+      { label: 'PIC Dituju', value: picName || '-' },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
+      { label: 'Durasi Total', value: dur },
+      { label: 'Lokasi Area', value: 'POS 1' }
+    ]
+  });
+  return { subject, text, html };
+}
+
+export function sheInductionAlertEmail({
+  visitNumber,
+  guestName,
+  guestNames,
+  company,
+  department,
+  picName,
+  purpose,
+  workDescription,
+  checkInAt,
+  badge,
+  sheUrl
+}) {
+  const subject = `[VMS K3 / SHE] Wajib Safety Induction: ${guestName} (${visitNumber})`;
+  const text = `Notifikasi K3 Tim SHE: Tamu pekerjaan lapangan ${guestName} (${company || 'Pribadi'}) telah check-in pada ${fmtTime(checkInAt)} WIB dan memerlukan Safety Induction. Pekerjaan: ${workDescription || 'Pekerjaan Area Pabrik'}. Konfirmasi: ${sheUrl || ''}`;
+  const html = renderLayout({
+    badgeText: 'Wajib Safety Induction K3',
+    badgeColor: '#d97706',
+    title: 'Notifikasi K3: Tamu Memerlukan Safety Induction',
+    intro: 'Pemberitahuan kepada <b>Tim SHE</b>: Tamu dengan tujuan <b>Pekerjaan Lapangan / Area Pabrik</b> telah tiba dan memerlukan Safety Induction K3 sebelum memasuki area kerja.',
+    rows: [
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi / Perusahaan', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen Tujuan', value: department || '-' },
+      { label: 'PIC Dituju', value: picName || '-' },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Rencana Pekerjaan', value: workDescription || 'Pekerjaan di Area Pabrik / Lapangan' },
+      { label: 'Waktu Check-In', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Status K3', value: 'Wajib Safety Induction (Sistem SHE)' }
+    ],
+    ctaUrl: sheUrl || null,
+    ctaLabel: 'Konfirmasi Safety Induction Selesai',
+    noteHtml:
+      '<b>Tindakan Tim SHE:</b><br/>1. Segera lakukan briefing / Safety Induction dan verifikasi kelengkapan APD tamu.<br/>2. Setelah selesai, klik tombol di atas untuk menandai status <b>Induction Selesai</b>.'
+  });
+  return { subject, text, html };
+}
+
+export function sheDepartureAlertEmail({
+  visitNumber,
+  guestName,
+  guestNames,
+  company,
+  department,
+  picName,
+  purpose,
+  workDescription,
+  checkInAt,
+  checkOutAt,
+  badge
+}) {
+  const dur = formatDuration(checkInAt, checkOutAt);
+  const subject = `[VMS K3 / SHE] Tamu Pekerjaan Keluar Pabrik: ${guestName} (${visitNumber})`;
+  const text = `Informasi K3 Tim SHE: Tamu pekerjaan lapangan ${guestName} (${company || 'Pribadi'}) telah check-out pada ${fmtTime(checkOutAt)} WIB (durasi ${dur}).`;
+  const html = renderLayout({
+    badgeText: 'K3 · Tamu Pekerjaan Keluar',
+    badgeColor: '#dc2626',
+    title: 'Tamu Pekerjaan Lapangan Telah Keluar Pabrik',
+    intro: 'Pemberitahuan kepada <b>Tim SHE</b>: Tamu yang melakukan pekerjaan di area pabrik telah menyelesaikan kunjungan dan resmi keluar (check-out) melalui Pos Security.',
+    rows: [
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi / Perusahaan', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen Tujuan', value: department || '-' },
+      { label: 'PIC Dituju', value: picName || '-' },
+      { label: 'Keperluan', value: purpose || '-' },
+      { label: 'Rencana Pekerjaan', value: workDescription || 'Pekerjaan di Area Pabrik / Lapangan' },
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
+      { label: 'Total Durasi', value: dur }
+    ],
+    noteHtml: 'Data headcount lapangan telah diperbarui secara otomatis di sistem VMS.'
+  });
+  return { subject, text, html };
+}
+
+export function passwordResetOtpEmail({ name, otp }) {
+  const subject = `[VMS] Kode Keamanan (OTP) Reset Kata Sandi: ${otp}`;
+  const text = `Halo ${name}, kode OTP untuk reset kata sandi akun VMS Anda adalah: ${otp}. Kode berlaku selama 15 menit. Jangan bagikan kode ini kepada siapapun.`;
+  const html = renderLayout({
+    badgeText: 'Keamanan Akun · OTP',
+    badgeColor: '#b91c1c',
+    title: 'Kode Verifikasi Reset Kata Sandi',
+    intro: `Halo <b>${esc(name)}</b>, kami menerima permintaan untuk mengatur ulang kata sandi akun Visitor Management System (VMS) Anda.`,
+    rows: [
+      {
+        label: 'Kode Verifikasi (OTP)',
+        value: `<span style="font-family:monospace;font-size:24px;letter-spacing:6px;color:#b91c1c;font-weight:800;">${esc(otp)}</span>`,
+        rawHtml: true
+      },
+      { label: 'Masa Berlaku', value: '15 Menit' }
+    ],
+    noteHtml:
+      '<b>Peringatan Keamanan:</b> Jangan membagikan kode OTP ini kepada siapapun, termasuk pihak Security atau IT Support. Jika Anda tidak merasa melakukan permintaan ini, abaikan email ini.'
+  });
+  return { subject, text, html };
+}
+
+export function passwordResetSuccessEmail({ name, timeStr }) {
+  const subject = '[VMS] Kata Sandi Akun Anda Berhasil Diperbarui';
+  const text = `Halo ${name}, kata sandi akun VMS Anda telah berhasil diperbarui pada ${timeStr} WIB. Jika Anda tidak melakukan perubahan ini, segera hubungi Administrator Sistem.`;
+  const html = renderLayout({
+    badgeText: 'Keamanan Akun',
+    badgeColor: '#059669',
+    title: 'Kata Sandi Berhasil Diperbarui',
+    intro: `Halo <b>${esc(name)}</b>, kata sandi akun Visitor Management System (VMS) Anda telah berhasil diperbarui.`,
+    rows: [
+      { label: 'Nama Akun', value: name },
+      { label: 'Waktu Perubahan', value: `${timeStr} WIB` },
+      { label: 'Sistem', value: 'VMS Plant Batam' }
+    ],
+    noteHtml: 'Jika Anda <b>TIDAK</b> merasa melakukan perubahan ini, segera hubungi Administrator Sistem atau Departemen IT untuk mengamankan akun Anda.'
+  });
+  return { subject, text, html };
+}
+
+export function testEmailTemplate({ message }) {
+  const nowStr = new Date().toLocaleString('id-ID', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Jakarta'
+  });
+  const bodyMsg =
+    message ||
+    'Email ini merupakan verifikasi bahwa layanan notifikasi Email (SMTP) pada Visitor Management System telah aktif dan siap mengirimkan notifikasi otomatis.';
+  const subject = '[VMS] Uji Coba Koneksi Notifikasi Email Berhasil';
+  const text = `${bodyMsg}\n\nWaktu pengujian: ${nowStr} WIB\nVMS System — PT Cemindo Gemilang Tbk, Plant Batam`;
+  const html = renderLayout({
+    badgeText: 'Uji Coba Koneksi',
+    badgeColor: '#059669',
+    title: 'Notifikasi Email Aktif & Terhubung',
+    intro: esc(bodyMsg),
+    rows: [
+      { label: 'Status Layanan', value: 'Aktif (SMTP Terhubung)' },
+      { label: 'Pengirim', value: process.env.SMTP_FROM_NAME || 'VMS System' },
+      { label: 'Waktu Pengujian', value: `${nowStr} WIB` }
+    ]
+  });
+  return { subject, text, html };
+}

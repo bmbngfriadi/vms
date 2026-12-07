@@ -556,6 +556,7 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, on
         {visit.identityNumber && <Row label="No. Identitas" value={visit.identityNumber} mono />}
         <Row label="Perusahaan" value={visit.company || '-'} />
         {visit.phone && <Row label="WhatsApp" value={visit.phone} />}
+        {visit.email && <Row label="Email" value={visit.email} />}
         {visit.identityPhoto && (
           <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -693,6 +694,7 @@ function CreateModal({ user, onClose, onCreated }) {
   const [form, setForm] = useState({
     fullName: '',
     phone: '',
+    email: '',
     company: '',
     identityNumber: '',
     identityPhoto: '',
@@ -966,6 +968,16 @@ function CreateModal({ user, onClose, onCreated }) {
           <div className="w-full min-w-0">
             <label className="label">{t('register.company', 'Perusahaan')}</label>
             <input className="input" value={form.company} onChange={set('company')} />
+          </div>
+          <div className="sm:col-span-2 w-full min-w-0">
+            <label className="label">{t('register.email', 'Email Tamu (Opsional)')}</label>
+            <input
+              type="email"
+              className="input"
+              value={form.email}
+              onChange={set('email')}
+              placeholder="nama@perusahaan.com (QR Pass & notifikasi dikirim ke email ini)"
+            />
           </div>
 
           {/* Foto Identitas Tamu (Otomatis tampil jika tamu berulang) */}

@@ -8,9 +8,11 @@ import authRoutes from './routes/auth.js';
 import masterRoutes from './routes/master.js';
 import visitsRoutes, { publicRouter } from './routes/visits.js';
 import waRoutes from './routes/wa.js';
+import mailRoutes from './routes/mail.js';
 import featuresRoutes from './routes/features.js';
 import sheRoutes from './routes/she.js';
 import { startWhatsApp, shutdownWhatsApp } from './wa/client.js';
+import { verifyEmailConnection } from './mail/client.js';
 
 dotenv.config();
 
@@ -66,6 +68,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/master', masterRoutes);
 app.use('/api/visits', visitsRoutes);
 app.use('/api/wa', waRoutes);
+app.use('/api/mail', mailRoutes);
 app.use('/api/features', featuresRoutes);
 app.use('/api/she', sheRoutes);
 app.use('/api/public', publicRouter);
@@ -82,6 +85,7 @@ app.use((err, _req, res, _next) => {
 const server = app.listen(PORT, () => {
   console.log(`VMS API listening on :${PORT}`);
   startWhatsApp().catch((e) => console.error('[WA] Gagal start:', e.message));
+  verifyEmailConnection().catch((e) => console.error('[Mail] Gagal verifikasi:', e.message));
 });
 
 const shutdown = async () => {

@@ -3,6 +3,8 @@ import prisma from '../db.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { wa, restartWhatsApp, resetWhatsApp, logoutWhatsApp, reconnectIfNeeded, sendText } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
+import { notifyEmail } from '../mail/notify.js';
+import { normalizeEmail } from '../mail/client.js';
 
 const router = express.Router();
 
@@ -68,7 +70,10 @@ router.post('/test', authenticate, allow(['ADMIN']), async (req, res) => {
 
 router.get('/logs', authenticate, allow(['ADMIN', 'MANAGEMENT']), async (req, res) => {
   const take = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
+  const channel = req.query.channel ? String(req.query.channel).toUpperCase() : null;
+  const where = channel && ['WHATSAPP', 'EMAIL'].includes(channel) ? { channel } : {};
   const logs = await prisma.notificationLog.findMany({
+    where,
     orderBy: { createdAt: 'desc' },
     take
   });
@@ -78,7 +83,17 @@ router.get('/logs', authenticate, allow(['ADMIN', 'MANAGEMENT']), async (req, re
 router.post('/logs/:id/resend', authenticate, allow(['ADMIN']), async (req, res) => {
   const log = await prisma.notificationLog.findUnique({ where: { id: req.params.id } });
   if (!log) return res.status(404).json({ error: 'Log tidak ditemukan' });
-  notify({ visitId: log.visitId, recipient: log.recipient, type: log.type, message: log.message });
+  if (log.channel === 'EMAIL') {
+    notifyEmail({
+      visitId: log.visitId,
+      recipient: log.recipient,
+      type: log.type,
+      subject: `[VMS] Pengiriman Ulang Notifikasi (${log.type})`,
+      text: log.message
+    });
+  } else {
+    notify({ visitId: log.visitId, recipient: log.recipient, type: log.type, message: log.message });
+  }
   res.json({ ok: true });
 });
 
@@ -93,10 +108,22 @@ router.get('/recipients', authenticate, async (_req, res) => {
 
 router.post('/recipients', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
-    const { name, phone, title } = req.body || {};
-    if (!name || !phone) return res.status(400).json({ error: 'Nama dan nomor WhatsApp wajib diisi' });
+    const { name, phone, email, title } = req.body || {};
+    const cleanPhone = phone ? String(phone).replace(/\D/g, '') : '';
+    const cleanEmail = email ? normalizeEmail(email) : null;
+    if (email && !cleanEmail) {
+      return res.status(400).json({ error: 'Format alamat email tidak valid' });
+    }
+    if (!name || (!cleanPhone && !cleanEmail)) {
+      return res.status(400).json({ error: 'Nama serta minimal nomor WhatsApp atau alamat email wajib diisi' });
+    }
     const row = await prisma.managementRecipient.create({
-      data: { name: name.trim(), phone: String(phone).replace(/\D/g, ''), title: title || null }
+      data: {
+        name: name.trim(),
+        phone: cleanPhone || null,
+        email: cleanEmail,
+        title: title ? String(title).trim() : null
+      }
     });
     res.status(201).json(row);
   } catch {
@@ -106,13 +133,22 @@ router.post('/recipients', authenticate, allow(['ADMIN']), async (req, res) => {
 
 router.put('/recipients/:id', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
-    const { name, phone, title, isActive } = req.body || {};
+    const { name, phone, email, title, isActive } = req.body || {};
+    let emailPatch = {};
+    if (email !== undefined) {
+      const cleanEmail = email ? normalizeEmail(email) : null;
+      if (email && !cleanEmail) {
+        return res.status(400).json({ error: 'Format alamat email tidak valid' });
+      }
+      emailPatch = { email: cleanEmail };
+    }
     const row = await prisma.managementRecipient.update({
       where: { id: req.params.id },
       data: {
         ...(name ? { name: name.trim() } : {}),
-        ...(phone ? { phone: String(phone).replace(/\D/g, '') } : {}),
-        ...(title !== undefined ? { title } : {}),
+        ...(phone !== undefined ? { phone: phone ? String(phone).replace(/\D/g, '') : null } : {}),
+        ...emailPatch,
+        ...(title !== undefined ? { title: title ? String(title).trim() : null } : {}),
         ...(typeof isActive === 'boolean' ? { isActive } : {})
       }
     });

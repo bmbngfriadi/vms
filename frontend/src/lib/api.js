@@ -105,8 +105,11 @@ export const endpoints = {
       : { phone: phoneOrPayload, message };
     return api.post('/wa/test', payload).then((r) => r.data);
   },
-  waLogs: () => api.get('/wa/logs').then((r) => r.data),
+  waLogs: (params) => api.get('/wa/logs', { params }).then((r) => r.data),
   waResend: (id) => api.post(`/wa/logs/${id}/resend`).then((r) => r.data),
+  mailStatus: () => api.get('/mail/status').then((r) => r.data),
+  mailVerify: () => api.post('/mail/verify').then((r) => r.data),
+  mailTest: (payload) => api.post('/mail/test', payload).then((r) => r.data),
   recipients: () => api.get('/wa/recipients').then((r) => r.data),
   addRecipient: (p) => api.post('/wa/recipients', p).then((r) => r.data),
   updateRecipient: (id, p) => api.put(`/wa/recipients/${id}`, p).then((r) => r.data),

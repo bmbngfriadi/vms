@@ -5,6 +5,8 @@ import prisma from '../db.js';
 import { signToken, authenticate, featuresFor } from '../middleware/auth.js';
 import { normalizePhone } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
+import { notifyEmail } from '../mail/notify.js';
+import { passwordResetOtpEmail, passwordResetSuccessEmail } from '../mail/templates.js';
 
 const router = express.Router();
 
@@ -112,13 +114,13 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
       return res.status(404).json({ error: 'Akun dengan data tersebut tidak ditemukan dalam sistem.' });
     }
 
-    if (!user.phone) {
+    if (!user.phone && !user.email) {
       return res.status(400).json({
-        error: 'Akun Anda belum memiliki nomor WhatsApp terdaftar. Silakan hubungi Administrator Sistem.'
+        error: 'Akun Anda belum memiliki nomor WhatsApp atau alamat email terdaftar. Silakan hubungi Administrator Sistem.'
       });
     }
 
-    const targetPhone = normalizePhone(user.phone) || user.phone;
+    const targetPhone = user.phone ? normalizePhone(user.phone) || user.phone : null;
 
     // Generate 6-digit OTP acak
     const otp = String(Math.floor(100000 + Math.random() * 900000));
@@ -139,41 +141,66 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
       }
     });
 
-    // Kirim OTP melalui WhatsApp Gateway
-    const waText =
-      `🏭 *PT CEMINDO GEMILANG Tbk*\n` +
-      `📍 *Plant Batam — Security & Authentication*\n` +
-      `─────────────────\n` +
-      `🔐 *KODE KEAMANAN (OTP) RESET SANDI*\n` +
-      `─────────────────\n\n` +
-      `Halo, *${user.name}*!\n` +
-      `Permintaan untuk mengatur ulang kata sandi akun sistem VMS Anda telah diterima.\n\n` +
-      `🔑 *KODE VERIFIKASI ANDA:*\n` +
-      `┏━━━━━━━━━━━━━━┓\n` +
-      `   👉   *${otp}*   👈\n` +
-      `┗━━━━━━━━━━━━━━┛\n\n` +
-      `⏳ *Masa Berlaku Kode:* 15 Menit\n\n` +
-      `⚠️ *PERINGATAN KEAMANAN:*\n` +
-      `• *JANGAN* membagikan kode OTP ini kepada siapapun, termasuk pihak Security atau IT Support.\n` +
-      `• Jika Anda tidak merasa melakukan permintaan ini, abaikan pesan ini. Akun Anda tetap aman.\n\n` +
-      `─────────────────\n` +
-      `_Pesan Otomatis, Visitor Management System_`;
+    const sentChannels = [];
+    let maskedPhone = '';
+    let maskedEmail = '';
 
-    notify({
-      recipient: targetPhone,
-      type: 'PASSWORD_RESET',
-      message: waText
-    });
+    // Kirim OTP melalui WhatsApp Gateway (jika nomor tersedia)
+    if (targetPhone) {
+      const waText =
+        `🏭 *PT CEMINDO GEMILANG Tbk*\n` +
+        `📍 *Plant Batam — Security & Authentication*\n` +
+        `─────────────────\n` +
+        `🔐 *KODE KEAMANAN (OTP) RESET SANDI*\n` +
+        `─────────────────\n\n` +
+        `Halo, *${user.name}*!\n` +
+        `Permintaan untuk mengatur ulang kata sandi akun sistem VMS Anda telah diterima.\n\n` +
+        `🔑 *KODE VERIFIKASI ANDA:*\n` +
+        `┏━━━━━━━━━━━━━━┓\n` +
+        `   👉   *${otp}*   👈\n` +
+        `┗━━━━━━━━━━━━━━┛\n\n` +
+        `⏳ *Masa Berlaku Kode:* 15 Menit\n\n` +
+        `⚠️ *PERINGATAN KEAMANAN:*\n` +
+        `• *JANGAN* membagikan kode OTP ini kepada siapapun, termasuk pihak Security atau IT Support.\n` +
+        `• Jika Anda tidak merasa melakukan permintaan ini, abaikan pesan ini. Akun Anda tetap aman.\n\n` +
+        `─────────────────\n` +
+        `_Pesan Otomatis, Visitor Management System_`;
 
-    const maskedPhone =
-      targetPhone.length > 6
-        ? `${targetPhone.slice(0, 4)}••••${targetPhone.slice(-3)}`
-        : targetPhone;
+      notify({
+        recipient: targetPhone,
+        type: 'PASSWORD_RESET',
+        message: waText
+      });
+
+      maskedPhone =
+        targetPhone.length > 6
+          ? `${targetPhone.slice(0, 4)}••••${targetPhone.slice(-3)}`
+          : targetPhone;
+      sentChannels.push(`WhatsApp (${maskedPhone})`);
+    }
+
+    // Kirim OTP melalui Email (jika alamat email tersedia)
+    if (user.email) {
+      const mailTpl = passwordResetOtpEmail({ name: user.name, otp });
+      notifyEmail({
+        recipient: user.email,
+        type: 'PASSWORD_RESET',
+        subject: mailTpl.subject,
+        text: mailTpl.text,
+        html: mailTpl.html
+      });
+      const [localPart, domainPart] = user.email.split('@');
+      maskedEmail =
+        localPart && domainPart
+          ? `${localPart.slice(0, 2)}•••@${domainPart}`
+          : user.email;
+      sentChannels.push(`Email (${maskedEmail})`);
+    }
 
     res.json({
       ok: true,
-      message: `Kode verifikasi OTP telah dikirimkan ke WhatsApp Anda (${maskedPhone}).`,
-      phoneHint: maskedPhone
+      message: `Kode verifikasi OTP telah dikirimkan ke ${sentChannels.join(' dan ')}.`,
+      phoneHint: maskedPhone || maskedEmail
     });
   } catch (err) {
     console.error('[Auth] forgot-password error:', err.message);
@@ -245,16 +272,17 @@ router.post('/reset-password', forgotLimiter, async (req, res) => {
       })
     ]);
 
-    // Kirim notifikasi konfirmasi ke WhatsApp
+    // Kirim notifikasi konfirmasi ke WhatsApp & Email
+    const nowStr = new Date().toLocaleString('id-ID', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Asia/Jakarta'
+    });
+
     if (user.phone) {
-      const nowStr = new Date().toLocaleString('id-ID', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'Asia/Jakarta'
-      });
       notify({
         recipient: user.phone,
         type: 'PASSWORD_RESET_SUCCESS',
@@ -274,6 +302,17 @@ router.post('/reset-password', forgotLimiter, async (req, res) => {
           `Segera hubungi Administrator Sistem atau Departemen IT untuk mengamankan akun Anda.\n\n` +
           `─────────────────\n` +
           `_Pesan Otomatis, Visitor Management System_`
+      });
+    }
+
+    if (user.email) {
+      const mailTpl = passwordResetSuccessEmail({ name: user.name, timeStr: nowStr });
+      notifyEmail({
+        recipient: user.email,
+        type: 'PASSWORD_RESET_SUCCESS',
+        subject: mailTpl.subject,
+        text: mailTpl.text,
+        html: mailTpl.html
       });
     }
 

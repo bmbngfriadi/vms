@@ -10,7 +10,9 @@ import {
   AlertCircle,
   Plus,
   Trash2,
-  QrCode
+  QrCode,
+  Mail,
+  MessageCircle
 } from 'lucide-react';
 import { endpoints, errMsg, fmtDateTime } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -24,7 +26,9 @@ export default function WhatsApp() {
   const isAdmin = user.role === 'ADMIN';
 
   const [status, setStatus] = useState(null);
+  const [mailStatus, setMailStatus] = useState(null);
   const [logs, setLogs] = useState([]);
+  const [logChannel, setLogChannel] = useState('ALL');
   const [recipients, setRecipients] = useState([]);
   const [busyAction, setBusyAction] = useState(null);
   const busy = Boolean(busyAction);
@@ -34,7 +38,12 @@ export default function WhatsApp() {
     '🏭 *PT CEMINDO GEMILANG Tbk*\n📍 *Plant Batam — WhatsApp Gateway*\n─────────────────\n✅ *UJI COBA KONEKSI BERHASIL*\n─────────────────\n\nPesan ini merupakan verifikasi bahwa gateway WhatsApp terhubung aktif dan siap mengirimkan barcode kunjungan serta notifikasi otomatis.\n\n─────────────────\n_Pesan Otomatis, Visitor Management System_'
   );
   const [testResult, setTestResult] = useState(null);
-  const [newRecipient, setNewRecipient] = useState({ name: '', phone: '', title: '' });
+  const [testEmail, setTestEmail] = useState('');
+  const [testEmailMsg, setTestEmailMsg] = useState(
+    'Email ini merupakan verifikasi bahwa layanan notifikasi Email (SMTP) pada Visitor Management System telah aktif dan siap mengirimkan notifikasi otomatis.'
+  );
+  const [testEmailResult, setTestEmailResult] = useState(null);
+  const [newRecipient, setNewRecipient] = useState({ name: '', phone: '', email: '', title: '' });
 
   const loadStatus = () =>
     endpoints
@@ -42,9 +51,22 @@ export default function WhatsApp() {
       .then(setStatus)
       .catch((e) => setError(errMsg(e, 'Gagal memuat status WhatsApp')));
 
+  const loadMailStatus = () =>
+    endpoints
+      .mailStatus()
+      .then(setMailStatus)
+      .catch(() => {});
+
+  const loadLogs = (channel = logChannel) =>
+    endpoints
+      .waLogs(channel && channel !== 'ALL' ? { channel } : {})
+      .then(setLogs)
+      .catch(() => {});
+
   const loadAll = () => {
     loadStatus();
-    endpoints.waLogs().then(setLogs).catch(() => {});
+    loadMailStatus();
+    loadLogs();
     endpoints.recipients().then(setRecipients).catch(() => {});
   };
 
@@ -148,9 +170,41 @@ export default function WhatsApp() {
     try {
       await endpoints.waSendTest({ phone: testPhone, message: testMsg });
       setTestResult({ ok: true, msg: 'Pesan terkirim!' });
-      endpoints.waLogs().then(setLogs);
+      loadLogs();
     } catch (err) {
       setTestResult({ ok: false, msg: errMsg(err) });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const verifyMail = async () => {
+    setBusyAction('mail-verify');
+    setTestEmailResult(null);
+    try {
+      const res = await endpoints.mailVerify();
+      setMailStatus(res);
+      setTestEmailResult({ ok: true, msg: 'Koneksi SMTP Email terverifikasi aktif.' });
+    } catch (err) {
+      await loadMailStatus();
+      setTestEmailResult({ ok: false, msg: errMsg(err, 'Gagal verifikasi SMTP') });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const sendTestEmail = async (e) => {
+    e.preventDefault();
+    setBusyAction('mail-test');
+    setTestEmailResult(null);
+    try {
+      const res = await endpoints.mailTest({ email: testEmail, message: testEmailMsg });
+      setTestEmailResult({ ok: true, msg: res.message || 'Email uji coba terkirim!' });
+      loadMailStatus();
+      loadLogs();
+    } catch (err) {
+      setTestEmailResult({ ok: false, msg: errMsg(err, 'Gagal mengirim email uji coba') });
+      loadLogs();
     } finally {
       setBusyAction(null);
     }
@@ -160,7 +214,7 @@ export default function WhatsApp() {
     e.preventDefault();
     try {
       await endpoints.addRecipient(newRecipient);
-      setNewRecipient({ name: '', phone: '', title: '' });
+      setNewRecipient({ name: '', phone: '', email: '', title: '' });
       endpoints.recipients().then(setRecipients);
     } catch (err) {
       customAlert({
@@ -206,10 +260,10 @@ export default function WhatsApp() {
     <div className="space-y-5">
       <div>
         <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
-          {t('wa.title', 'WhatsApp Gateway')}
+          {t('wa.title', 'Notifikasi Gateway (WhatsApp & Email)')}
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          {t('wa.subtitle', 'Koneksi perangkat WhatsApp untuk pengiriman barcode dan notifikasi otomatis.')}
+          {t('wa.subtitle', 'Koneksi WhatsApp & Email SMTP untuk pengiriman barcode kunjungan dan notifikasi otomatis.')}
         </p>
       </div>
 
@@ -350,8 +404,7 @@ export default function WhatsApp() {
                 <div>
                   <div className="text-sm font-medium text-slate-800 dark:text-slate-200">{r.name}</div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {r.title ? `${r.title} · ` : ''}
-                    {r.phone}
+                    {[r.title, r.phone, r.email].filter(Boolean).join(' · ')}
                   </div>
                 </div>
                 {isAdmin && (
@@ -370,9 +423,9 @@ export default function WhatsApp() {
           </div>
 
           {isAdmin && (
-            <form onSubmit={addRecipient} className="mt-4 grid sm:grid-cols-4 gap-2.5">
+            <form onSubmit={addRecipient} className="mt-4 grid sm:grid-cols-5 gap-2.5">
               <input
-                className="input sm:col-span-1"
+                className="input"
                 placeholder="Nama Lengkap"
                 value={newRecipient.name}
                 onChange={(e) => setNewRecipient({ ...newRecipient, name: e.target.value })}
@@ -380,10 +433,16 @@ export default function WhatsApp() {
               />
               <input
                 className="input"
-                placeholder="62812xxxxxxx"
+                placeholder="WhatsApp (62812…)"
                 value={newRecipient.phone}
                 onChange={(e) => setNewRecipient({ ...newRecipient, phone: e.target.value })}
-                required
+              />
+              <input
+                type="email"
+                className="input"
+                placeholder="Email (opsional)"
+                value={newRecipient.email}
+                onChange={(e) => setNewRecipient({ ...newRecipient, email: e.target.value })}
               />
               <input
                 className="input"
@@ -397,6 +456,100 @@ export default function WhatsApp() {
             </form>
           )}
         </div>
+      </div>
+
+      {/* ================= EMAIL NOTIFICATION (SMTP) CARD ================= */}
+      <div className="card p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center shrink-0">
+              <Mail size={18} />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                Notifikasi Email (SMTP)
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {mailStatus?.user
+                  ? `${mailStatus.fromName || 'VMS System'} <${mailStatus.user}> · ${mailStatus.host}:${mailStatus.port}`
+                  : 'Pengiriman notifikasi otomatis via Email (Gmail SMTP).'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span
+              className={`badge border ${
+                mailStatus?.connected
+                  ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/50'
+                  : mailStatus?.status === 'DISABLED'
+                  ? 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
+                  : 'bg-red-100 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900/50'
+              }`}
+            >
+              {mailStatus?.connected
+                ? 'Aktif & Terhubung'
+                : mailStatus?.status === 'DISABLED'
+                ? 'Nonaktif'
+                : 'Belum Terhubung'}
+            </span>
+
+            {isAdmin && (
+              <button
+                type="button"
+                className="btn-ghost text-xs py-1.5 px-3 rounded-lg font-semibold"
+                onClick={verifyMail}
+                disabled={busy}
+              >
+                {busyAction === 'mail-verify' ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <RefreshCw size={14} />
+                )}
+                Verifikasi SMTP
+              </button>
+            )}
+          </div>
+        </div>
+
+        {mailStatus?.lastError && !mailStatus?.connected && (
+          <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-50/70 dark:bg-red-950/30 border border-red-200/70 dark:border-red-900/50 rounded-lg px-3 py-2">
+            <AlertCircle size={15} className="shrink-0 mt-0.5" />
+            <span>{mailStatus.lastError}</span>
+          </div>
+        )}
+
+        {isAdmin && (
+          <form onSubmit={sendTestEmail} className="grid sm:grid-cols-4 gap-2.5 pt-1">
+            <input
+              type="email"
+              className="input"
+              placeholder="Email tujuan uji coba…"
+              value={testEmail}
+              onChange={(e) => setTestEmail(e.target.value)}
+              required
+            />
+            <input
+              className="input sm:col-span-2"
+              value={testEmailMsg}
+              onChange={(e) => setTestEmailMsg(e.target.value)}
+              placeholder="Pesan uji coba email"
+            />
+            <button
+              className="btn-primary py-2.5 min-h-[42px] rounded-xl font-bold justify-center"
+              type="submit"
+              disabled={busy}
+            >
+              {busyAction === 'mail-test' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Kirim Email Tes
+            </button>
+          </form>
+        )}
+
+        {testEmailResult && (
+          <p className={`text-xs ${testEmailResult.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
+            {testEmailResult.msg}
+          </p>
+        )}
       </div>
 
       {isAdmin && (
@@ -434,13 +587,38 @@ export default function WhatsApp() {
       )}
 
       <div className="card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {t('wa.logs_title', 'Riwayat Pengiriman Notifikasi')}
-          </h2>
+        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              {t('wa.logs_title', 'Riwayat Pengiriman Notifikasi')}
+            </h2>
+            <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-[11px] font-semibold">
+              {[
+                { key: 'ALL', label: 'Semua' },
+                { key: 'WHATSAPP', label: 'WhatsApp' },
+                { key: 'EMAIL', label: 'Email' }
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    setLogChannel(tab.key);
+                    loadLogs(tab.key);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition-colors ${
+                    logChannel === tab.key
+                      ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <button
             className="text-xs font-bold text-brand-600 dark:text-brand-400 hover:underline min-h-[32px] px-2"
-            onClick={() => endpoints.waLogs().then(setLogs)}
+            onClick={() => loadLogs(logChannel)}
           >
             Muat ulang
           </button>
@@ -458,12 +636,24 @@ export default function WhatsApp() {
               key={l.id}
               className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-2"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {l.type}
-                </span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      l.channel === 'EMAIL'
+                        ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    }`}
+                  >
+                    {l.channel === 'EMAIL' ? <Mail size={10} /> : <MessageCircle size={10} />}
+                    {l.channel === 'EMAIL' ? 'EMAIL' : 'WA'}
+                  </span>
+                  <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-300 truncate">
+                    {l.type}
+                  </span>
+                </div>
                 <span
-                  className={`badge border ${
+                  className={`badge border shrink-0 ${
                     l.status === 'SENT'
                       ? 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/50'
                       : l.status === 'FAILED'
@@ -513,6 +703,7 @@ export default function WhatsApp() {
             <thead className="bg-slate-50 dark:bg-slate-800/80 sticky top-0">
               <tr>
                 <th className="th">Waktu</th>
+                <th className="th">Kanal</th>
                 <th className="th">Tipe</th>
                 <th className="th">Penerima</th>
                 <th className="th">Status</th>
@@ -523,6 +714,18 @@ export default function WhatsApp() {
               {logs.map((l) => (
                 <tr key={l.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                   <td className="td text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">{fmtDateTime(l.createdAt)}</td>
+                  <td className="td whitespace-nowrap">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                        l.channel === 'EMAIL'
+                          ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+                          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                      }`}
+                    >
+                      {l.channel === 'EMAIL' ? <Mail size={11} /> : <MessageCircle size={11} />}
+                      {l.channel === 'EMAIL' ? 'Email' : 'WA'}
+                    </span>
+                  </td>
                   <td className="td text-xs font-mono">{l.type}</td>
                   <td className="td text-xs font-mono">{l.recipient}</td>
                   <td className="td">
@@ -545,7 +748,7 @@ export default function WhatsApp() {
               ))}
               {logs.length === 0 && (
                 <tr>
-                  <td className="td text-center py-8 text-slate-400 dark:text-slate-500" colSpan={5}>
+                  <td className="td text-center py-8 text-slate-400 dark:text-slate-500" colSpan={6}>
                     Belum ada riwayat pengiriman.
                   </td>
                 </tr>

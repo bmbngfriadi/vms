@@ -63,9 +63,10 @@ function StatCard({ icon: Icon, label, value, tone = 'brand', subtext }) {
   );
 }
 
-// Modal Pengaturan WhatsApp SHE
+// Modal Pengaturan Notifikasi SHE (WhatsApp & Email)
 function SheSettingsModal({ onClose }) {
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [officers, setOfficers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -77,6 +78,7 @@ function SheSettingsModal({ onClose }) {
       .sheSettings()
       .then((d) => {
         setPhone(d.notificationPhone || '');
+        setEmail(d.notificationEmail || '');
         setOfficers(d.sheOfficers || []);
       })
       .catch((e) => setErr(errMsg(e, 'Gagal memuat pengaturan')))
@@ -90,7 +92,7 @@ function SheSettingsModal({ onClose }) {
     setMsg('');
 
     try {
-      await endpoints.sheSaveSettings({ notificationPhone: phone });
+      await endpoints.sheSaveSettings({ notificationPhone: phone, notificationEmail: email });
       setMsg('Pengaturan notifikasi berhasil disimpan!');
       setTimeout(() => onClose(), 1200);
     } catch (e) {
@@ -131,8 +133,21 @@ function SheSettingsModal({ onClose }) {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
             />
+          </div>
+
+          <div>
+            <label className="label text-xs">
+              Email Tujuan Notifikasi SHE (Opsional):
+            </label>
+            <input
+              type="text"
+              className="input text-xs"
+              placeholder="Contoh: she.batam@cemindo.com (bisa lebih dari satu, pisahkan koma)"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-              Setiap kali tamu dengan tujuan pekerjaan pabrik check-in di Pos Security, sistem akan otomatis mengirim pemberitahuan WA ke nomor ini agar tim SHE dapat melakukan proses Safety Induction di sistem SHE.
+              Setiap kali tamu pekerjaan pabrik check-in / check-out di Pos Security, sistem akan otomatis mengirim pemberitahuan WA &amp; Email ke kontak ini serta seluruh akun staf Departemen SHE.
             </p>
           </div>
 
@@ -146,9 +161,11 @@ function SheSettingsModal({ onClose }) {
                 <div className="text-xs text-slate-400 italic p-2">Belum ada user dengan departemen SHE.</div>
               ) : (
                 officers.map((o) => (
-                  <div key={o.id} className="text-xs flex justify-between p-1.5 rounded bg-slate-50 dark:bg-slate-800/60">
+                  <div key={o.id} className="text-xs flex flex-col sm:flex-row sm:justify-between gap-0.5 p-1.5 rounded bg-slate-50 dark:bg-slate-800/60">
                     <span className="font-semibold text-slate-800 dark:text-slate-200">{o.name}</span>
-                    <span className="font-mono text-slate-500 text-[11px]">{o.phone || 'Belum ada nomor WA'}</span>
+                    <span className="font-mono text-slate-500 text-[11px]">
+                      {[o.phone, o.email].filter(Boolean).join(' · ') || 'Belum ada kontak'}
+                    </span>
                   </div>
                 ))
               )}
