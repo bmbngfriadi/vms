@@ -64,7 +64,7 @@ export default function Dashboard() {
             {t('dashboard.title', 'Dashboard Kunjungan')}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            {t('dashboard.subtitle', 'Ringkasan aktivitas tamu dan operasional pabrik hari ini.')}
+            {t('dashboard.subtitle', 'Ringkasan aktivitas tamu dan operasional pabrik Semen Merah Putih — Plant Batam hari ini.')}
           </p>
         </div>
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto">

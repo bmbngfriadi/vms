@@ -422,7 +422,7 @@ const DICTIONARY = {
 
     // Dashboard
     'dashboard.title': 'Dashboard Kunjungan',
-    'dashboard.subtitle': 'Ringkasan aktivitas tamu dan operasional pabrik hari ini.',
+    'dashboard.subtitle': 'Ringkasan aktivitas tamu dan operasional pabrik Semen Merah Putih — Plant Batam hari ini.',
     'dashboard.today_visitors': 'Tamu Hari Ini',
     'dashboard.overall_visitors': 'Total Tamu Keseluruhan',
     'dashboard.inside_plant': 'Di Dalam Pabrik',
@@ -732,7 +732,7 @@ const DICTIONARY = {
 
     // Dashboard
     'dashboard.title': 'Visits Dashboard',
-    'dashboard.subtitle': 'Today’s visitor summary and factory operational activity.',
+    'dashboard.subtitle': 'Today’s visitor summary and Semen Merah Putih — Plant Batam operational activity.',
     'dashboard.today_visitors': "Today's Visitors",
     'dashboard.overall_visitors': 'Total Overall Visitors',
     'dashboard.inside_plant': 'Inside Plant',
