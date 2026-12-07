@@ -2082,12 +2082,6 @@ async function handleExcelExport(req, res) {
       PLANT_WORK: 'Area Pabrik / Lapangan'
     };
 
-    const INDUCTION_MAP = {
-      NOT_REQUIRED: 'Tidak Perlu (Kantor)',
-      WAITING_INDUCTION: 'Menunggu Induction',
-      INDUCTED: 'Selesai Induction'
-    };
-
     const workbook = new ExcelJS.Workbook();
     workbook.creator = 'PT Cemindo Gemilang Tbk - VMS Batam';
     workbook.created = new Date();
@@ -2142,7 +2136,7 @@ async function handleExcelExport(req, res) {
       { header: 'PIC Dituju', key: 'pic', width: 22, align: 'left' },
       { header: 'Keperluan Kunjungan', key: 'purpose', width: 28, align: 'left' },
       { header: 'Area Kunjungan', key: 'destinationArea', width: 18, align: 'center' },
-      { header: 'Induction K3 / SHE', key: 'requiresInduction', width: 22, align: 'center' },
+      { header: 'Status Induction K3 / SHE', key: 'inductionStatus', width: 24, align: 'center' },
       { header: 'No. Polisi Kendaraan', key: 'plate', width: 16, align: 'center' },
       { header: 'Tipe Kunjungan', key: 'type', width: 16, align: 'center' },
       { header: 'Status Kunjungan', key: 'status', width: 22, align: 'center' },
@@ -2191,6 +2185,15 @@ async function handleExcelExport(req, res) {
           ? 'Penanggung Jawab'
           : `Rekan Rombongan (${gIdx + 1}/${guests.length})`;
 
+        const isInducted = Boolean(
+          v.requiresInduction && ['COMPLETED', 'INDUCTED'].includes(v.inductionStatus)
+        );
+        const inductionText = !v.requiresInduction
+          ? 'Tidak Perlu (Kantor)'
+          : isInducted
+          ? 'Sudah di Induction'
+          : 'Belum di Induction';
+
         const rowValues = [
           guestCounter,
           v.visitNumber || '-',
@@ -2204,7 +2207,7 @@ async function handleExcelExport(req, res) {
           v.picUser?.name || v.picNameManual || '-',
           v.purpose || '-',
           AREA_MAP[v.destinationArea] || v.destinationArea || 'Kantor',
-          v.requiresInduction ? 'Wajib Induction (Pekerjaan)' : 'Tidak Butuh (Kantor)',
+          inductionText,
           v.vehiclePlate || '-',
           TYPE_MAP[v.visitType] || v.visitType || '-',
           STATUS_MAP[v.status] || v.status || '-',
@@ -2241,9 +2244,12 @@ async function handleExcelExport(req, res) {
             cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF0F172A' } };
           }
 
-          // Format warna khusus untuk Status Induction K3
+          // Format warna khusus untuk Status Induction K3 / SHE sesuai kondisi aktual di sistem
           if (colNumber === 13) {
-            if (v.requiresInduction) {
+            if (isInducted) {
+              cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF065F46' } };
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD1FAE5' } };
+            } else if (v.requiresInduction) {
               cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: 'FF92400E' } };
               cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF3C7' } };
             } else {
