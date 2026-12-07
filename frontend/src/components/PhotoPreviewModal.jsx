@@ -75,7 +75,7 @@ export default function PhotoPreviewModal({
         {/* Footer Aksi */}
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div className="text-[11px] text-slate-500 dark:text-slate-400 hidden sm:block">
-            Dokumen resmi arsip kedatangan PT Cemindo Gemilang Tbk
+            Dokumen resmi arsip kedatangan Semen Merah Putih
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto justify-end">

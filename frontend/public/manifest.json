@@ -1,7 +1,7 @@
 {
-  "name": "Visitor Management System — PT Cemindo Gemilang Tbk",
-  "short_name": "VMS Cemindo",
-  "description": "Sistem Manajemen Tamu & Validasi Keamanan Pabrik PT Cemindo Gemilang Tbk Plant Batam",
+  "name": "Visitor Management System — Semen Merah Putih",
+  "short_name": "VMS SMP",
+  "description": "Sistem Manajemen Tamu & Validasi Keamanan Pabrik Semen Merah Putih Plant Batam",
   "start_url": "/vms/",
   "scope": "/vms/",
   "display": "standalone",

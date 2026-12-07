@@ -222,13 +222,13 @@ router.delete('/users/:id', authenticate, allow(['ADMIN']), async (req, res) => 
 router.get('/users/template', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'VMS PT Cemindo Gemilang Tbk';
+    workbook.creator = 'VMS Semen Merah Putih';
     const sheet = workbook.addWorksheet('Data Pengguna & PIC');
 
     // Title Block
     sheet.mergeCells('A1:J1');
     const title = sheet.getCell('A1');
-    title.value = 'PT CEMINDO GEMILANG TBK — TEMPLATE IMPORT PENGGUNA & PIC';
+    title.value = 'SEMEN MERAH PUTIH — TEMPLATE IMPORT PENGGUNA & PIC';
     title.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
     title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C1C' } }; // Merah Cemindo
     title.alignment = { horizontal: 'center', vertical: 'middle' };
@@ -494,12 +494,12 @@ router.post('/users/import', authenticate, allow(['ADMIN']), async (req, res) =>
 router.get('/departments/template', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'VMS PT Cemindo Gemilang Tbk';
+    workbook.creator = 'VMS Semen Merah Putih';
     const sheet = workbook.addWorksheet('Data Departemen');
 
     sheet.mergeCells('A1:C1');
     const title = sheet.getCell('A1');
-    title.value = 'PT CEMINDO GEMILANG TBK — TEMPLATE IMPORT DEPARTEMEN';
+    title.value = 'SEMEN MERAH PUTIH — TEMPLATE IMPORT DEPARTEMEN';
     title.font = { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
     title.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFB91C1C' } };
     title.alignment = { horizontal: 'center', vertical: 'middle' };

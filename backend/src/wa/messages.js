@@ -61,14 +61,14 @@ export function formatBadgeList(guestNames, fallbackBadge = '') {
  */
 export function guestWalkInPass({ name, company, visitNumber, department, purpose, guestNames }) {
   const guestField = formatGuestFieldWA(guestNames, name);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🟢 *PENDAFTARAN KUNJUNGAN (WALK-IN)*
 ${DIVIDER}
 
 Halo, *${name}*!
-Pendaftaran kedatangan Anda di kawasan pabrik *PT Cemindo Gemilang Tbk - Plant Batam* telah berhasil.
+Pendaftaran kedatangan Anda di kawasan pabrik *Semen Merah Putih - Plant Batam* telah berhasil.
 
 📋 *RINCIAN KUNJUNGAN:*
 • No. Registrasi: *${visitNumber}*
@@ -92,14 +92,14 @@ ${FOOTER}`;
  */
 export function guestPreRegisteredPass({ name, company, visitNumber, department, picName, purpose, date, time, guestNames }) {
   const guestField = formatGuestFieldWA(guestNames, name);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 📅 *UNDANGAN KUNJUNGAN RESMI*
 ${DIVIDER}
 
 Halo, *${name}*!
-Anda telah dijadwalkan berkunjung ke kawasan pabrik *PT Cemindo Gemilang Tbk - Plant Batam*.
+Anda telah dijadwalkan berkunjung ke kawasan pabrik *Semen Merah Putih - Plant Batam*.
 
 📋 *RINCIAN JADWAL:*
 • No. Kunjungan: *${visitNumber}*
@@ -125,14 +125,14 @@ ${FOOTER}`;
  */
 export function guestCheckOutPass({ name, visitNumber, checkInAt, purpose, guestNames, badge }) {
   const guestField = formatGuestFieldWA(guestNames, name, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🟢 *VALIDASI CHECK-IN BERHASIL (MASUK)*
 ${DIVIDER}
 
 Halo, *${name}*!
-Kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di area pabrik PT Cemindo Gemilang Tbk.
+Kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di area pabrik Semen Merah Putih.
 
 📋 *STATUS KUNJUNGAN:*
 • Status: 🟢 *Di Dalam Pabrik (Check-In)*
@@ -158,14 +158,14 @@ export function guestCheckedOut({ name, visitNumber, checkInAt, checkOutAt, purp
   const mins = Math.max(0, Math.round((new Date(checkOutAt) - new Date(checkInAt)) / 60000));
   const dur = `${Math.floor(mins / 60)} jam ${mins % 60} menit`;
   const guestField = formatGuestFieldWA(guestNames, name, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🔴 *CHECK-OUT SELESAI (KELUAR)*
 ${DIVIDER}
 
 Halo, *${name}*!
-Kunjungan Anda di *PT Cemindo Gemilang Tbk - Plant Batam* telah resmi selesai.
+Kunjungan Anda di *Semen Merah Putih - Plant Batam* telah resmi selesai.
 
 📋 *RINGKASAN KUNJUNGAN:*
 • Status: 🔴 *Telah Check-Out (Keluar)*
@@ -188,7 +188,7 @@ ${FOOTER}`;
  */
 export function picGuestArrived({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames }) {
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🟢 *NOTIFIKASI: TAMU TELAH TIBA (MASUK)*
@@ -221,7 +221,7 @@ export function picGuestDeparted({ picName, guestName, company, department, visi
   const mins = Math.max(0, Math.round((new Date(checkOutAt) - new Date(checkInAt)) / 60000));
   const dur = `${Math.floor(mins / 60)} jam ${mins % 60} menit`;
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🔴 *NOTIFIKASI: TAMU TELAH KELUAR PABRIK*
@@ -253,7 +253,7 @@ ${FOOTER}`;
  */
 export function managementArrival({ guestName, company, department, picName, visitNumber, checkInAt, count, purpose, guestNames, badge }) {
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🟢 *MONITORING: TAMU MASUK PABRIK*
@@ -284,7 +284,7 @@ export function managementDeparture({ guestName, company, department, picName, v
   const mins = Math.max(0, Math.round((new Date(checkOutAt) - new Date(checkInAt)) / 60000));
   const dur = `${Math.floor(mins / 60)} jam ${mins % 60} menit`;
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
 🔴 *MONITORING: TAMU TELAH KELUAR*
@@ -330,7 +330,7 @@ export function sheInductionAlert({
   const appBase = (process.env.PUBLIC_APP_URL || 'http://localhost').replace(/\/+$/, '');
   const confirmUrl = sheUrl || `${appBase}/she?search=${encodeURIComponent(visitNumber)}`;
 
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — K3 / Safety Health & Environment (SHE)*
 ${DIVIDER}
 ⚠️ *NOTIFIKASI K3: BUTUH SAFETY INDUCTION*
@@ -380,7 +380,7 @@ export function sheDepartureAlert({
   const mins = Math.max(0, Math.round((new Date(checkOutAt) - new Date(checkInAt)) / 60000));
   const dur = `${Math.floor(mins / 60)} jam ${mins % 60} menit`;
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
-  return `🏭 *PT CEMINDO GEMILANG Tbk*
+  return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — K3 / Safety Health & Environment (SHE)*
 ${DIVIDER}
 🔴 *INFORMASI K3: TAMU PEKERJAAN TELAH KELUAR PABRIK*

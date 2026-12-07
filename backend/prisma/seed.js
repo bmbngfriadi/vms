@@ -76,7 +76,7 @@ async function main() {
   await prisma.setting.upsert({
     where: { key: 'plant_name' },
     update: {},
-    create: { key: 'plant_name', value: 'PT Cemindo Gemilang Tbk - Plant Batam' }
+    create: { key: 'plant_name', value: 'Semen Merah Putih - Plant Batam' }
   });
 
   console.log(`Selesai. ${DEPARTMENTS.length} departemen, ${USERS.length} user.`);

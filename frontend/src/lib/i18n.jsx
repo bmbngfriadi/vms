@@ -224,7 +224,7 @@ const DICTIONARY = {
     'nav.mode_dark': 'Mode Gelap',
 
     // App Branding
-    'app.title': 'PT CEMINDO GEMILANG Tbk',
+    'app.title': 'Semen Merah Putih',
     'app.subtitle': 'Visitor Management · Batam',
     'app.welcome': 'Selamat Datang',
     'app.install': 'Install Aplikasi',
@@ -534,7 +534,7 @@ const DICTIONARY = {
     'nav.mode_dark': 'Dark Mode',
 
     // App Branding
-    'app.title': 'PT CEMINDO GEMILANG Tbk',
+    'app.title': 'Semen Merah Putih',
     'app.subtitle': 'Visitor Management · Batam',
     'app.welcome': 'Welcome',
     'app.install': 'Install App',

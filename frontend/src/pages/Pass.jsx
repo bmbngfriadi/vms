@@ -172,7 +172,7 @@ export default function Pass() {
         setActionErrorMsg('Silakan pilih PIC / staf yang dituju tamu terlebih dahulu.');
         customAlert({
           title: 'Pilih PIC Dituju',
-          message: 'Silakan pilih PIC / staf PT Cemindo Gemilang Tbk yang dituju oleh tamu terlebih dahulu.',
+          message: 'Silakan pilih PIC / staf Semen Merah Putih yang dituju oleh tamu terlebih dahulu.',
           type: 'warning'
         });
         return;
@@ -318,11 +318,11 @@ export default function Pass() {
         <header className="flex items-center justify-between gap-2 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
           <div className="flex items-center gap-2 min-w-0">
             <div className="bg-white dark:bg-slate-800 p-1 sm:p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs shrink-0">
-              <img src="/logo.png" alt="PT Cemindo Gemilang Tbk" className="h-7 sm:h-8 w-auto" />
+              <img src="/logo.png" alt="Semen Merah Putih" className="h-7 sm:h-8 w-auto" />
             </div>
             <div className="min-w-0">
               <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
-                PT Cemindo Gemilang Tbk
+                Semen Merah Putih
               </div>
               <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 truncate">
                 Plant Batam · Validasi Pos Security
@@ -740,7 +740,7 @@ export default function Pass() {
                       Validasi Masuk Berhasil!
                     </div>
                     <div className="text-xs text-emerald-700 dark:text-emerald-300 font-medium mt-0.5">
-                      Tamu resmi diizinkan memasuki kawasan pabrik PT Cemindo Gemilang Tbk.
+                      Tamu resmi diizinkan memasuki kawasan pabrik Semen Merah Putih.
                     </div>
                   </div>
 
@@ -852,7 +852,7 @@ export default function Pass() {
                     Check-Out Berhasil · Kunjungan Selesai
                   </div>
                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    Tamu telah resmi meninggalkan kawasan pabrik PT Cemindo Gemilang Tbk.
+                    Tamu telah resmi meninggalkan kawasan pabrik Semen Merah Putih.
                   </div>
                 </div>
 
@@ -904,7 +904,7 @@ export default function Pass() {
 
         {/* Footer Catatan Kemanan */}
         <p className="text-center text-[11px] text-slate-400 dark:text-slate-500">
-          Visitor Management System · PT Cemindo Gemilang Tbk Plant Batam
+          Visitor Management System · Semen Merah Putih Plant Batam
         </p>
       </div>
 

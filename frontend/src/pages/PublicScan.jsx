@@ -93,7 +93,7 @@ export default function PublicScan() {
             </div>
             <div>
               <div className="text-sm font-bold text-slate-900 dark:text-white leading-tight">Scan Visitor Pass</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">PT Cemindo Gemilang Tbk · Plant Batam</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Semen Merah Putih · Plant Batam</div>
             </div>
           </div>
           <Link to="/login" className="btn-ghost text-xs shrink-0 rounded-xl min-h-[38px]">

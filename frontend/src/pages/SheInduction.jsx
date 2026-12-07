@@ -249,7 +249,7 @@ function GuestDetailModal({ visit, onClose, onResendWa, onToggleInduction }) {
                 Detail Tamu Pekerjaan Pabrik
               </h2>
               <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
-                PT Cemindo Gemilang Tbk · Informasi K3 & Safety Induction
+                Semen Merah Putih · Informasi K3 & Safety Induction
               </p>
             </div>
           </div>

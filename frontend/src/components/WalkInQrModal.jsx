@@ -42,7 +42,7 @@ export default function WalkInQrModal({ onClose }) {
     if (!data?.qrDataUrl) return;
     const a = document.createElement('a');
     a.href = data.qrDataUrl;
-    a.download = `QR-Registrasi-Tamu-Cemindo-Gemilang.png`;
+    a.download = `QR-Registrasi-Tamu-Semen-Merah-Putih.png`;
     a.click();
   };
 
@@ -75,11 +75,11 @@ export default function WalkInQrModal({ onClose }) {
         <div className="text-center space-y-2">
           <div className="flex items-center justify-center gap-2.5">
             <div className="bg-white dark:bg-slate-800 p-1.5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs shrink-0">
-              <img src="/logo.png" alt="Cemindo Logo" className="h-9 w-auto" />
+              <img src="/logo.png" alt="Semen Merah Putih" className="h-9 w-auto" />
             </div>
             <div className="text-left">
               <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white leading-tight">
-                PT CEMINDO GEMILANG Tbk
+                Semen Merah Putih
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
                 Plant Batam · Visitor Management System

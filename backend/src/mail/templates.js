@@ -100,7 +100,7 @@ function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = 
         <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 2px 10px rgba(15,23,42,0.05);">
           <tr>
             <td style="background:#0f172a;padding:20px 24px;">
-              <div style="font-size:14px;font-weight:700;color:#ffffff;letter-spacing:0.3px;">PT CEMINDO GEMILANG Tbk</div>
+              <div style="font-size:14px;font-weight:700;color:#ffffff;letter-spacing:0.3px;">Semen Merah Putih</div>
               <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Plant Batam — Visitor Management System (VMS)</div>
             </td>
           </tr>
@@ -128,7 +128,7 @@ function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = 
           </tr>
           <tr>
             <td style="background:#f8fafc;padding:14px 24px;border-top:1px solid #e2e8f0;text-align:center;">
-              <div style="font-size:11.5px;color:#64748b;">Pesan Otomatis · <b>VMS System</b> — PT Cemindo Gemilang Tbk, Plant Batam</div>
+              <div style="font-size:11.5px;color:#64748b;">Pesan Otomatis · <b>VMS System</b> — Semen Merah Putih, Plant Batam</div>
               <div style="font-size:11px;color:#94a3b8;margin-top:3px;">Mohon tidak membalas langsung email ini.</div>
             </td>
           </tr>
@@ -142,12 +142,12 @@ function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = 
 
 export function guestWalkInPassEmail({ name, company, visitNumber, department, purpose, guestNames, passUrl, qrBuffer }) {
   const subject = `[VMS] Pendaftaran Kunjungan Walk-In — ${visitNumber}`;
-  const text = `Halo ${name}, pendaftaran kunjungan Anda (${visitNumber}) di PT Cemindo Gemilang Tbk - Plant Batam telah berhasil. Departemen: ${department}. Keperluan: ${purpose || '-'}. Tunjukkan QR Code terlampir kepada petugas Security di POS 1.`;
+  const text = `Halo ${name}, pendaftaran kunjungan Anda (${visitNumber}) di Semen Merah Putih - Plant Batam telah berhasil. Departemen: ${department}. Keperluan: ${purpose || '-'}. Tunjukkan QR Code terlampir kepada petugas Security di POS 1.`;
   const html = renderLayout({
     badgeText: 'Pendaftaran Walk-In',
     badgeColor: '#059669',
     title: 'Pendaftaran Kunjungan Berhasil',
-    intro: `Halo <b>${esc(name)}</b>, pendaftaran kedatangan Anda di kawasan pabrik <b>PT Cemindo Gemilang Tbk - Plant Batam</b> telah tercatat.`,
+    intro: `Halo <b>${esc(name)}</b>, pendaftaran kedatangan Anda di kawasan pabrik <b>Semen Merah Putih - Plant Batam</b> telah tercatat.`,
     rows: [
       { label: 'No. Registrasi', value: visitNumber },
       { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name), rawHtml: true },
@@ -167,12 +167,12 @@ export function guestWalkInPassEmail({ name, company, visitNumber, department, p
 
 export function guestPreRegisteredPassEmail({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, passUrl, qrBuffer }) {
   const subject = `[VMS] Undangan Kunjungan Resmi — ${visitNumber}`;
-  const text = `Halo ${name}, Anda dijadwalkan berkunjung ke PT Cemindo Gemilang Tbk - Plant Batam pada ${fmtDate(date)} pukul ${time || '09:00'} WIB. No. Kunjungan: ${visitNumber}, Departemen: ${department}, PIC: ${picName || '-'}.`;
+  const text = `Halo ${name}, Anda dijadwalkan berkunjung ke Semen Merah Putih - Plant Batam pada ${fmtDate(date)} pukul ${time || '09:00'} WIB. No. Kunjungan: ${visitNumber}, Departemen: ${department}, PIC: ${picName || '-'}.`;
   const html = renderLayout({
     badgeText: 'Undangan Kunjungan',
     badgeColor: '#2563eb',
     title: 'Undangan Kunjungan Resmi',
-    intro: `Halo <b>${esc(name)}</b>, Anda telah dijadwalkan berkunjung ke kawasan pabrik <b>PT Cemindo Gemilang Tbk - Plant Batam</b>.`,
+    intro: `Halo <b>${esc(name)}</b>, Anda telah dijadwalkan berkunjung ke kawasan pabrik <b>Semen Merah Putih - Plant Batam</b>.`,
     rows: [
       { label: 'No. Kunjungan', value: visitNumber },
       { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name), rawHtml: true },
@@ -200,7 +200,7 @@ export function guestCheckOutPassEmail({ name, visitNumber, checkInAt, purpose, 
     badgeText: 'Check-In Berhasil',
     badgeColor: '#059669',
     title: 'Validasi Masuk (Check-In) Berhasil',
-    intro: `Halo <b>${esc(name)}</b>, kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di kawasan pabrik PT Cemindo Gemilang Tbk.`,
+    intro: `Halo <b>${esc(name)}</b>, kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di kawasan pabrik Semen Merah Putih.`,
     rows: [
       { label: 'Status', value: 'Di Dalam Pabrik (Check-In)' },
       { label: 'No. Kunjungan', value: visitNumber },
@@ -222,12 +222,12 @@ export function guestCheckOutPassEmail({ name, visitNumber, checkInAt, purpose, 
 export function guestCheckedOutEmail({ name, visitNumber, checkInAt, checkOutAt, purpose, guestNames, badge }) {
   const dur = formatDuration(checkInAt, checkOutAt);
   const subject = `[VMS] Konfirmasi Check-Out Selesai — ${visitNumber}`;
-  const text = `Halo ${name}, kunjungan Anda (${visitNumber}) di PT Cemindo Gemilang Tbk - Plant Batam telah selesai. Masuk: ${fmtTime(checkInAt)} WIB, Keluar: ${fmtTime(checkOutAt)} WIB, Durasi: ${dur}. Terima kasih atas kunjungan Anda.`;
+  const text = `Halo ${name}, kunjungan Anda (${visitNumber}) di Semen Merah Putih - Plant Batam telah selesai. Masuk: ${fmtTime(checkInAt)} WIB, Keluar: ${fmtTime(checkOutAt)} WIB, Durasi: ${dur}. Terima kasih atas kunjungan Anda.`;
   const html = renderLayout({
     badgeText: 'Check-Out Selesai',
     badgeColor: '#dc2626',
     title: 'Kunjungan Anda Telah Selesai',
-    intro: `Halo <b>${esc(name)}</b>, kunjungan Anda di <b>PT Cemindo Gemilang Tbk - Plant Batam</b> telah resmi selesai.`,
+    intro: `Halo <b>${esc(name)}</b>, kunjungan Anda di <b>Semen Merah Putih - Plant Batam</b> telah resmi selesai.`,
     rows: [
       { label: 'Status', value: 'Telah Check-Out (Keluar)' },
       { label: 'No. Kunjungan', value: visitNumber },
@@ -298,7 +298,7 @@ export function managementArrivalEmail({ guestName, company, department, picName
     badgeText: 'Monitoring Masuk',
     badgeColor: '#059669',
     title: 'Laporan Operasional: Tamu Masuk Pabrik',
-    intro: 'Pemberitahuan operasional kedatangan tamu di kawasan pabrik PT Cemindo Gemilang Tbk - Plant Batam:',
+    intro: 'Pemberitahuan operasional kedatangan tamu di kawasan pabrik Semen Merah Putih - Plant Batam:',
     rows: [
       { label: 'Status', value: 'Masuk Kawasan Pabrik' },
       { label: 'No. Kunjungan', value: visitNumber },
@@ -323,7 +323,7 @@ export function managementDepartureEmail({ guestName, company, department, picNa
     badgeText: 'Monitoring Keluar',
     badgeColor: '#dc2626',
     title: 'Laporan Operasional: Tamu Telah Keluar',
-    intro: 'Pemberitahuan operasional tamu telah check-out dari kawasan pabrik PT Cemindo Gemilang Tbk - Plant Batam:',
+    intro: 'Pemberitahuan operasional tamu telah check-out dari kawasan pabrik Semen Merah Putih - Plant Batam:',
     rows: [
       { label: 'Status', value: 'Telah Check-Out (Keluar)' },
       { label: 'No. Kunjungan', value: visitNumber },
@@ -472,7 +472,7 @@ export function testEmailTemplate({ message }) {
     message ||
     'Email ini merupakan verifikasi bahwa layanan notifikasi Email (SMTP) pada Visitor Management System telah aktif dan siap mengirimkan notifikasi otomatis.';
   const subject = '[VMS] Uji Coba Koneksi Notifikasi Email Berhasil';
-  const text = `${bodyMsg}\n\nWaktu pengujian: ${nowStr} WIB\nVMS System — PT Cemindo Gemilang Tbk, Plant Batam`;
+  const text = `${bodyMsg}\n\nWaktu pengujian: ${nowStr} WIB\nVMS System — Semen Merah Putih, Plant Batam`;
   const html = renderLayout({
     badgeText: 'Uji Coba Koneksi',
     badgeColor: '#059669',

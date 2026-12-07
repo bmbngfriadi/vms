@@ -148,7 +148,7 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
     // Kirim OTP melalui WhatsApp Gateway (jika nomor tersedia)
     if (targetPhone) {
       const waText =
-        `🏭 *PT CEMINDO GEMILANG Tbk*\n` +
+        `🏭 *Semen Merah Putih*\n` +
         `📍 *Plant Batam — Security & Authentication*\n` +
         `─────────────────\n` +
         `🔐 *KODE KEAMANAN (OTP) RESET SANDI*\n` +
@@ -287,7 +287,7 @@ router.post('/reset-password', forgotLimiter, async (req, res) => {
         recipient: user.phone,
         type: 'PASSWORD_RESET_SUCCESS',
         message:
-          `🏭 *PT CEMINDO GEMILANG Tbk*\n` +
+          `🏭 *Semen Merah Putih*\n` +
           `📍 *Plant Batam — Security & Authentication*\n` +
           `─────────────────\n` +
           `🛡️ *KATA SANDI BERHASIL DIPERBARUI*\n` +

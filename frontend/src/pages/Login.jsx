@@ -140,7 +140,7 @@ export default function Login() {
             </div>
             <div>
               <div className="text-white font-bold tracking-wide text-sm leading-tight">
-                PT CEMINDO GEMILANG Tbk
+                Semen Merah Putih
               </div>
               <div className="text-brand-100 text-xs mt-0.5">Plant Batam · Kepulauan Riau</div>
             </div>
@@ -164,7 +164,7 @@ export default function Login() {
         </div>
 
         <div className="relative z-10 text-[11px] text-white/60">
-          © {new Date().getFullYear()} PT Cemindo Gemilang Tbk — Plant Batam
+          © {new Date().getFullYear()} Semen Merah Putih — Plant Batam
         </div>
 
         {/* Pola latar belakang industrial halus */}
@@ -201,7 +201,7 @@ export default function Login() {
             <div className="inline-block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 shadow-sm mb-2">
               <img src="/logo.png" alt="Logo" className="h-10 w-auto mx-auto" />
             </div>
-            <div className="text-xs font-bold text-slate-900 dark:text-white">PT CEMINDO GEMILANG Tbk</div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white">Semen Merah Putih</div>
             <div className="text-[10px] text-slate-500 dark:text-slate-400">Visitor Management · Plant Batam</div>
           </div>
 
@@ -492,7 +492,7 @@ export default function Login() {
 
         {/* Footer */}
         <div className="text-center text-[11px] text-slate-400 pt-4">
-          Visitor Management System · PT Cemindo Gemilang Tbk
+          Visitor Management System · Semen Merah Putih
         </div>
       </div>
     </div>

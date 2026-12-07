@@ -2158,7 +2158,7 @@ async function handleExcelExport(req, res) {
     };
 
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'PT Cemindo Gemilang Tbk - VMS Batam';
+    workbook.creator = 'Semen Merah Putih - VMS Batam';
     workbook.created = new Date();
 
     const sheet = workbook.addWorksheet('Laporan Kunjungan Tamu', {
@@ -2170,7 +2170,7 @@ async function handleExcelExport(req, res) {
     // 1. Header Judul Laporan (Row 1-3)
     sheet.mergeCells('A1:S1');
     const titleRow = sheet.getCell('A1');
-    titleRow.value = 'PT CEMINDO GEMILANG TBK — PLANT BATAM';
+    titleRow.value = 'SEMEN MERAH PUTIH — PLANT BATAM';
     titleRow.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
     titleRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF991B1B' } }; // Cemindo Deep Red
     titleRow.alignment = { horizontal: 'center', vertical: 'middle' };

@@ -1,7 +1,7 @@
 {
   "name": "vms-backend",
   "version": "2.0.0",
-  "description": "Visitor Management System - PT Cemindo Gemilang Tbk Plant Batam",
+  "description": "Visitor Management System - Semen Merah Putih Plant Batam",
   "main": "src/index.js",
   "type": "module",
   "scripts": {

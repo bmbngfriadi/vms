@@ -205,7 +205,7 @@ export default function Scan() {
       setError('Pilih PIC / user yang dituju terlebih dahulu');
       customAlert({
         title: 'Pilih PIC Dituju Terlebih Dahulu',
-        message: 'Silakan pilih PIC atau staf PT Cemindo Gemilang Tbk yang dituju oleh tamu terlebih dahulu sebelum mengonfirmasi Check-In.',
+        message: 'Silakan pilih PIC atau staf Semen Merah Putih yang dituju oleh tamu terlebih dahulu sebelum mengonfirmasi Check-In.',
         type: 'warning'
       });
       return;
