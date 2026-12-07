@@ -11,8 +11,9 @@
     "db:seed": "node prisma/seed.js"
   },
   "dependencies": {
+    "@cacheable/node-cache": "^1.4.0",
     "@prisma/client": "^5.22.0",
-    "@whiskeysockets/baileys": "6.7.24",
+    "@whiskeysockets/baileys": "^7.1.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
@@ -28,8 +29,5 @@
   },
   "devDependencies": {
     "prisma": "^5.22.0"
-  },
-  "overrides": {
-    "libsignal": "npm:libsignal@6.0.0"
   }
 }

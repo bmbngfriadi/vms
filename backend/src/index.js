@@ -10,7 +10,7 @@ import visitsRoutes, { publicRouter } from './routes/visits.js';
 import waRoutes from './routes/wa.js';
 import featuresRoutes from './routes/features.js';
 import sheRoutes from './routes/she.js';
-import { startWhatsApp } from './wa/client.js';
+import { startWhatsApp, shutdownWhatsApp } from './wa/client.js';
 
 dotenv.config();
 
@@ -85,6 +85,7 @@ const server = app.listen(PORT, () => {
 });
 
 const shutdown = async () => {
+  await shutdownWhatsApp().catch(() => {});
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

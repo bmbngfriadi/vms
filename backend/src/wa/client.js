@@ -15,7 +15,7 @@ import pino from 'pino';
 import prisma from '../db.js';
 
 const AUTH_PATH = process.env.WA_AUTH_PATH || './wa_auth';
-const logger = pino({ level: 'silent' });
+const logger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
 
 export const wa = {
   sock: null,
@@ -52,9 +52,39 @@ const jidCache = new NodeCache({
   useClones: false
 });
 
+/**
+ * Cache daftar perangkat (linked devices) penerima selama 10 menit.
+ * Mencegah stale device list saat penerima baru menautkan WhatsApp Web/Desktop.
+ */
+const userDevicesCache = new NodeCache({
+  stdTTL: 600, // 10 menit
+  maxKeys: 2000,
+  useClones: false
+});
+
 const MSG_CACHE_FILE = path.join(AUTH_PATH, '_sent_messages.json');
 let persistedMsgs = [];
 let saveMsgTimer = null;
+
+function encodeProtoMessage(rawPayload) {
+  const obj = rawPayload?.message || rawPayload;
+  if (!obj) return null;
+  try {
+    const msg = obj instanceof proto.Message ? obj : proto.Message.fromObject(obj);
+    return Buffer.from(proto.Message.encode(msg).finish()).toString('base64');
+  } catch {
+    return null;
+  }
+}
+
+function decodeProtoMessage(b64) {
+  if (!b64) return null;
+  try {
+    return proto.Message.decode(Buffer.from(b64, 'base64'));
+  } catch {
+    return null;
+  }
+}
 
 function loadPersistedMessages() {
   try {
@@ -64,9 +94,14 @@ function loadPersistedMessages() {
     if (Array.isArray(list)) {
       persistedMsgs = list.slice(-500);
       for (const item of persistedMsgs) {
-        if (item?.id && item?.payload) {
-          messageStore.set(item.id, item.payload);
-          if (item.jid) messageStore.set(`${item.jid}:${item.id}`, item.payload);
+        if (!item?.id) continue;
+        const decoded = item.b64
+          ? decodeProtoMessage(item.b64)
+          : (item.payload || null);
+        if (decoded) {
+          messageStore.set(item.id, decoded);
+          if (item.jid) messageStore.set(`${item.jid}:${item.id}`, decoded);
+          if (item.altJid) messageStore.set(`${item.altJid}:${item.id}`, decoded);
         }
       }
     }
@@ -75,17 +110,25 @@ function loadPersistedMessages() {
   }
 }
 
+function flushPersistedMessagesSync() {
+  if (saveMsgTimer) {
+    clearTimeout(saveMsgTimer);
+    saveMsgTimer = null;
+  }
+  try {
+    fs.mkdirSync(AUTH_PATH, { recursive: true });
+    fs.writeFileSync(MSG_CACHE_FILE, JSON.stringify(persistedMsgs.slice(-500)), 'utf8');
+  } catch {
+    /* ignore */
+  }
+}
+
 function flushPersistedMessages() {
   if (saveMsgTimer) return;
   saveMsgTimer = setTimeout(() => {
     saveMsgTimer = null;
-    try {
-      fs.mkdirSync(AUTH_PATH, { recursive: true });
-      fs.writeFileSync(MSG_CACHE_FILE, JSON.stringify(persistedMsgs.slice(-500)), 'utf8');
-    } catch {
-      /* ignore */
-    }
-  }, 1000);
+    flushPersistedMessagesSync();
+  }, 250);
 }
 
 export function recordMessage(msg) {
@@ -94,23 +137,34 @@ export function recordMessage(msg) {
   const rawPayload = msg.message || msg;
   if (!id || !rawPayload) return;
 
-  let serializable = rawPayload;
+  let stored = rawPayload;
   try {
-    serializable = proto.Message.toObject(rawPayload);
+    stored = rawPayload instanceof proto.Message ? rawPayload : proto.Message.fromObject(rawPayload);
   } catch {
-    serializable = rawPayload;
+    stored = rawPayload;
   }
 
-  messageStore.set(id, serializable);
+  messageStore.set(id, stored);
   if (msg.key?.remoteJid) {
-    messageStore.set(`${msg.key.remoteJid}:${id}`, serializable);
+    messageStore.set(`${msg.key.remoteJid}:${id}`, stored);
+  }
+  if (msg.key?.remoteJidAlt) {
+    messageStore.set(`${msg.key.remoteJidAlt}:${id}`, stored);
   }
 
   if (msg.key?.fromMe !== false) {
-    persistedMsgs = persistedMsgs.filter((x) => x.id !== id);
-    persistedMsgs.push({ id, jid: msg.key?.remoteJid || null, payload: serializable });
-    if (persistedMsgs.length > 500) persistedMsgs = persistedMsgs.slice(-500);
-    flushPersistedMessages();
+    const b64 = encodeProtoMessage(stored);
+    if (b64) {
+      persistedMsgs = persistedMsgs.filter((x) => x.id !== id);
+      persistedMsgs.push({
+        id,
+        jid: msg.key?.remoteJid || null,
+        altJid: msg.key?.remoteJidAlt || null,
+        b64
+      });
+      if (persistedMsgs.length > 500) persistedMsgs = persistedMsgs.slice(-500);
+      flushPersistedMessages();
+    }
   }
 }
 
@@ -124,9 +178,25 @@ let openingGen = 0;
 let reconnectTimer = null;
 let reconnectAttempt = 0;
 let controlChain = Promise.resolve();
+let manualLogout = false;
+let cachedWaVersion = undefined;
+let watchdogTimer = null;
 
 const RECONNECT_BASE_MS = 3000;
 const RECONNECT_MAX_MS = 60000;
+const WATCHDOG_INTERVAL_MS = 30000;
+
+function hasRegisteredSession() {
+  if (wa.sock?.authState?.creds?.registered) return true;
+  try {
+    const credsFile = path.join(AUTH_PATH, 'creds.json');
+    if (!fs.existsSync(credsFile)) return false;
+    const creds = JSON.parse(fs.readFileSync(credsFile, 'utf8'));
+    return Boolean(creds?.registered);
+  } catch {
+    return false;
+  }
+}
 
 function runExclusive(fn) {
   const next = controlChain.then(fn, fn);
@@ -147,6 +217,7 @@ function clearAuthState() {
   msgRetryCounterCache.flushAll();
   messageStore.flushAll();
   jidCache.flushAll();
+  userDevicesCache.flushAll();
   persistedMsgs = [];
 }
 
@@ -155,6 +226,7 @@ async function resolveWaVersion() {
   try {
     const waWeb = await fetchLatestWaWebVersion({ timeout: 8000 });
     if (waWeb?.isLatest && Array.isArray(waWeb.version) && waWeb.version.length === 3) {
+      cachedWaVersion = waWeb.version;
       return waWeb.version;
     }
   } catch {
@@ -163,12 +235,13 @@ async function resolveWaVersion() {
   try {
     const baileys = await fetchLatestBaileysVersion({ timeout: 8000 });
     if (Array.isArray(baileys?.version) && baileys.version.length === 3) {
+      cachedWaVersion = baileys.version;
       return baileys.version;
     }
   } catch {
-    /* gunakan default bawaan Baileys */
+    /* gunakan cache atau default bawaan Baileys */
   }
-  return undefined;
+  return cachedWaVersion;
 }
 
 export function normalizePhone(input) {
@@ -243,9 +316,36 @@ function scheduleReconnect(reason, overrideDelayMs) {
   }, delay);
 }
 
+function startWatchdog() {
+  if (watchdogTimer) return;
+  watchdogTimer = setInterval(() => {
+    if (manualLogout) return;
+
+    // 1. Deteksi zombie socket: status CONNECTED tapi WebSocket sudah tertutup
+    if (wa.status === 'CONNECTED' && wa.sock) {
+      const ws = wa.sock.ws;
+      const isClosed = ws && (ws.isClosed || ws.isClosing || (typeof ws.readyState === 'number' && ws.readyState > 1));
+      if (isClosed) {
+        console.warn('[WA] Watchdog: socket tertutup diam-diam, menyambung ulang…');
+        restartWhatsApp().catch((e) => console.error('[WA] Watchdog restart error:', e.message));
+      }
+      return;
+    }
+
+    // 2. Jika sesi sudah pernah ditautkan (registered) tapi gateway terputus tanpa timer aktif, sambung ulang otomatis
+    if (wa.status === 'DISCONNECTED' && !reconnectTimer && !openingGen && hasRegisteredSession()) {
+      console.warn('[WA] Watchdog: sesi terdaftar dalam status DISCONNECTED, menyambung ulang…');
+      startWhatsApp().catch((e) => console.error('[WA] Watchdog reconnect error:', e.message));
+    }
+  }, WATCHDOG_INTERVAL_MS);
+  if (typeof watchdogTimer.unref === 'function') watchdogTimer.unref();
+}
+
 export async function startWhatsApp(expectedGen) {
   if (expectedGen !== undefined && expectedGen !== generation) return;
   if (wa.sock || (openingGen && openingGen === generation)) return;
+  manualLogout = false;
+  startWatchdog();
   const gen = expectedGen ?? ++generation;
   openingGen = gen;
 
@@ -275,17 +375,22 @@ export async function startWhatsApp(expectedGen) {
       keepAliveIntervalMs: 25000,
       shouldIgnoreJid: (jid) => jid?.endsWith('@broadcast') || jid === 'status@broadcast',
       msgRetryCounterCache,
+      userDevicesCache,
       // Handler krusial untuk menyelesaikan "Waiting for this message"
       getMessage: async (key) => {
         if (!key) return undefined;
-        // 1. Cek dari memory cache
+        // 1. Cek dari memory cache (cocokkan id, remoteJid:id, dan remoteJidAlt:id)
         let found = key.id ? messageStore.get(key.id) : null;
         if (!found && key.remoteJid && key.id) {
           found = messageStore.get(`${key.remoteJid}:${key.id}`);
         }
+        if (!found && key.remoteJidAlt && key.id) {
+          found = messageStore.get(`${key.remoteJidAlt}:${key.id}`);
+        }
         if (found) {
           try {
-            return proto.Message.fromObject(found.message || found);
+            const raw = found.message || found;
+            return raw instanceof proto.Message ? raw : proto.Message.fromObject(raw);
           } catch {
             return found.message || found;
           }
@@ -293,8 +398,16 @@ export async function startWhatsApp(expectedGen) {
 
         // 2. Fallback: ambil dari notificationLog jika service sempat restart
         try {
-          if (key.remoteJid) {
-            const cleanPhone = String(key.remoteJid).split('@')[0].split(':')[0];
+          let pnJid = key.remoteJidAlt?.endsWith('@s.whatsapp.net')
+            ? key.remoteJidAlt
+            : (key.remoteJid?.endsWith('@s.whatsapp.net') ? key.remoteJid : null);
+
+          if (!pnJid && key.remoteJid?.endsWith('@lid') && wa.sock?.signalRepository?.lidMapping?.getPNForLID) {
+            pnJid = await wa.sock.signalRepository.lidMapping.getPNForLID(key.remoteJid).catch(() => null);
+          }
+
+          const cleanPhone = pnJid ? String(pnJid).split('@')[0].split(':')[0] : null;
+          if (cleanPhone && cleanPhone.length >= 8) {
             const log = await prisma.notificationLog.findFirst({
               where: {
                 recipient: { contains: cleanPhone }
@@ -426,13 +539,14 @@ async function handleUpdate(update, gen, sock) {
       return;
     }
 
-    // Hentikan loop jika Connection Failure (405) berulang >= 3 kali agar user bisa langsung Reset & Koneksi Ulang
-    if ((code === 405 || /connection failure/i.test(errMsgText)) && reconnectAttempt >= 3) {
+    // Jika sesi belum pernah ditautkan (QR baru) dan 405 berulang >= 3x, hentikan agar user bisa Reset.
+    // Namun jika sesi sudah terdaftar (registered), terus coba sambung ulang dengan backoff agar tidak mati permanen.
+    if ((code === 405 || /connection failure/i.test(errMsgText)) && reconnectAttempt >= 3 && !hasRegisteredSession()) {
       wa.status = 'DISCONNECTED';
       wa.qrDataUrl = null;
       wa.qrRaw = null;
       wa.lastError = 'Koneksi ditolak WhatsApp (Connection Failure). Klik "Reset & Koneksi Ulang" untuk menghapus sesi lama dan scan QR baru.';
-      console.warn('[WA] Connection Failure berulang — auto-reconnect dihentikan');
+      console.warn('[WA] Connection Failure berulang pada sesi belum terdaftar — auto-reconnect dihentikan');
       return;
     }
 
@@ -506,6 +620,7 @@ export function resetWhatsApp() {
 
 export function logoutWhatsApp() {
   return runExclusive(async () => {
+    manualLogout = true;
     clearReconnectTimer();
     reconnectAttempt = 0;
     generation += 1;
@@ -529,6 +644,23 @@ export function logoutWhatsApp() {
     wa.phone = null;
     wa.lastError = null;
   });
+}
+
+/**
+ * Penutupan bersih saat container/proses berhenti (SIGTERM/SIGINT).
+ * TIDAK melakukan logout agar sesi tetap aktif dan tidak bentrok (440) saat container hidup kembali.
+ */
+export async function shutdownWhatsApp() {
+  clearReconnectTimer();
+  if (watchdogTimer) {
+    clearInterval(watchdogTimer);
+    watchdogTimer = null;
+  }
+  generation += 1;
+  flushPersistedMessagesSync();
+  const old = wa.sock;
+  wa.sock = null;
+  teardownSocket(old);
 }
 
 /** Dipakai tombol "Muat ulang QR": menyambung ulang jika belum terhubung atau macet tanpa QR. */
@@ -598,18 +730,35 @@ async function prepareRecipient(phone) {
   return targetJid;
 }
 
-export async function sendText(phone, text) {
+async function sendWithSessionRecovery(phone, buildContent) {
   assertConnected();
-  const targetJid = await prepareRecipient(phone);
-  const result = await wa.sock.sendMessage(targetJid, { text });
-  recordMessage(result);
-  return result;
+  let targetJid = await prepareRecipient(phone);
+  try {
+    const result = await wa.sock.sendMessage(targetJid, buildContent());
+    recordMessage(result);
+    return result;
+  } catch (err) {
+    const msg = err?.message || '';
+    if (/session|mac|prekey|decrypt|encrypt|no session/i.test(msg)) {
+      console.warn(`[WA] Gangguan sesi Signal ke ${targetJid} (${msg}), menyegarkan sesi & mencoba ulang…`);
+      const normJid = toJid(phone);
+      if (normJid) jidCache.del(normJid);
+      if (typeof wa.sock?.assertSessions === 'function') {
+        await wa.sock.assertSessions([targetJid], true).catch(() => {});
+      }
+      targetJid = await prepareRecipient(phone);
+      const retryResult = await wa.sock.sendMessage(targetJid, buildContent());
+      recordMessage(retryResult);
+      return retryResult;
+    }
+    throw err;
+  }
+}
+
+export async function sendText(phone, text) {
+  return sendWithSessionRecovery(phone, () => ({ text }));
 }
 
 export async function sendImage(phone, buffer, caption) {
-  assertConnected();
-  const targetJid = await prepareRecipient(phone);
-  const result = await wa.sock.sendMessage(targetJid, { image: buffer, caption });
-  recordMessage(result);
-  return result;
+  return sendWithSessionRecovery(phone, () => ({ image: buffer, caption }));
 }

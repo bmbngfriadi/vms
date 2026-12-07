@@ -21,6 +21,13 @@ async function drain() {
   while (queue.length > 0) {
     const job = queue.shift();
 
+    // Jika gateway sedang menyambung ulang (mis. pasca restart/reconnect singkat), tunggu hingga 15 detik.
+    if (wa.status === 'CONNECTING') {
+      for (let i = 0; i < 15 && wa.status === 'CONNECTING'; i++) {
+        await sleep(1000);
+      }
+    }
+
     // Gateway belum terhubung: catat langsung sebagai gagal, tanpa retry sia-sia.
     if (wa.status !== 'CONNECTED') {
       try {
