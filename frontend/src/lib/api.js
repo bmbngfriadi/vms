@@ -67,6 +67,8 @@ export const endpoints = {
   sheUpdateInduction: (id, payload) => api.post(`/she/visits/${id}/induction`, payload).then((r) => r.data),
   sheSettings: () => api.get('/she/settings').then((r) => r.data),
   sheSaveSettings: (payload) => api.post('/she/settings', payload).then((r) => r.data),
+  generateInductionLetterPdf: (payload) =>
+    api.post('/induction-letter/generate', payload, { responseType: 'blob' }),
 
   featureCatalog: () => api.get('/features').then((r) => r.data),
   featureUsers: () => api.get('/features/users').then((r) => r.data),

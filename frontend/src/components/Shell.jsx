@@ -18,7 +18,8 @@ import {
   UserCheck,
   MoreHorizontal,
   ChevronRight,
-  ShieldAlert
+  ShieldAlert,
+  FileCheck2
 } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useTheme } from '../lib/theme.jsx';
@@ -177,6 +178,7 @@ export default function Shell() {
     { to: '/scan', label: 'Scan Barcode', labelKey: 'nav.scan', icon: ScanLine, feature: 'page.scan' },
     { to: '/visits', label: 'Data Kunjungan', labelKey: 'nav.visits', icon: Users, feature: 'page.visits' },
     { to: '/she', label: 'Data Induction SHE', labelKey: 'nav.she', icon: ShieldAlert, feature: 'page.she_induction' },
+    { to: '/induction-letter', label: 'Generate Surat Pengantar Induksi K3L', labelKey: 'nav.induction_letter', icon: FileCheck2, feature: 'page.induction_letter' },
     { to: '/reports', label: 'Laporan', labelKey: 'nav.reports', icon: FileText, feature: 'page.reports' },
     { to: '/master', label: 'Master Data', labelKey: 'nav.master', icon: Database, feature: 'page.master' },
     { to: '/whatsapp', label: 'WhatsApp', labelKey: 'nav.whatsapp', icon: MessageCircle, feature: 'page.whatsapp' },
@@ -195,6 +197,7 @@ export default function Shell() {
       icon: UserCheck
     },
     ...(can('page.she_induction') ? [{ to: '/she', label: t('nav.she', 'Data Induction SHE'), desc: 'Monitoring & verifikasi safety induction tamu pekerjaan', icon: ShieldAlert }] : []),
+    ...(can('page.induction_letter') ? [{ to: '/induction-letter', label: t('nav.induction_letter', 'Generate Surat Pengantar Induksi K3L'), desc: 'Buat & unduh formulir resmi FM-SHE-36 (PDF)', icon: FileCheck2 }] : []),
     ...(can('page.master') ? [{ to: '/master', label: t('nav.master', 'Master Data'), desc: 'Kelola departemen, pengguna & PIC internal', icon: Database }] : []),
     ...(can('page.whatsapp') ? [{ to: '/whatsapp', label: t('nav.whatsapp', 'WhatsApp Gateway'), desc: 'Monitor sesi Baileys & riwayat pesan OTP', icon: MessageCircle }] : []),
     ...(can('page.features') ? [{ to: '/features', label: t('nav.features', 'Manajemen Fitur'), desc: 'Role permissions & kontrol modul sistem', icon: SlidersHorizontal }] : [])
@@ -217,7 +220,7 @@ export default function Shell() {
   };
 
   return (
-    <div className="min-h-screen flex bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip flex bg-slate-100 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors">
       {/* Sidebar Desktop Saja (Hanya tampil di Desktop lg:flex, TIDAK ADA di Mobile) */}
       <aside className="hidden lg:flex w-64 shrink-0 bg-slate-50 dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex-col fixed inset-y-0 z-30">
         <SidebarBrand />
@@ -238,7 +241,7 @@ export default function Shell() {
       <div className="hidden lg:block w-64 shrink-0" />
 
       {/* Area Konten Utama */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-screen">
+      <div className="flex-1 flex flex-col min-w-0 max-w-full min-h-screen">
         {/* Header Atas (Lebih besar, lega & mudah diklik di mobile) */}
         <header className="h-16 lg:h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-3.5 sm:px-4 lg:px-6 sticky top-0 z-20 transition-colors">
           <div className="flex items-center gap-2.5">
@@ -293,9 +296,9 @@ export default function Shell() {
         </header>
 
         {/* Konten Halaman dengan padding bawah khusus mobile agar tidak terhalang bottom bar dan FAB */}
-        <main className="flex-1 p-3.5 sm:p-4 lg:p-6 max-w-[1400px] w-full mx-auto pb-32 lg:pb-6">
+        <main className="flex-1 p-3.5 sm:p-4 lg:p-6 max-w-[1400px] w-full min-w-0 overflow-x-clip mx-auto pb-32 lg:pb-6">
           <ErrorBoundary key={location.pathname}>
-            <div key={location.pathname} className="animate-page-enter lg:animate-none">
+            <div key={location.pathname} className="w-full min-w-0 animate-page-enter lg:animate-none">
               <Outlet />
             </div>
           </ErrorBoundary>

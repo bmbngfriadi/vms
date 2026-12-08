@@ -11,6 +11,7 @@ import Dashboard from './pages/Dashboard.jsx';
 import Scan from './pages/Scan.jsx';
 import Visits from './pages/Visits.jsx';
 import SheInduction from './pages/SheInduction.jsx';
+import InductionLetter from './pages/InductionLetter.jsx';
 import Reports from './pages/Reports.jsx';
 import Master from './pages/Master.jsx';
 import WhatsApp from './pages/WhatsApp.jsx';
@@ -107,6 +108,14 @@ export default function App() {
                     element={
                       <Guard feature="page.she_induction">
                         <SheInduction />
+                      </Guard>
+                    }
+                  />
+                  <Route
+                    path="/induction-letter"
+                    element={
+                      <Guard feature="page.induction_letter">
+                        <InductionLetter />
                       </Guard>
                     }
                   />

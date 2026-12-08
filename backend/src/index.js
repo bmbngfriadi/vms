@@ -11,6 +11,7 @@ import waRoutes from './routes/wa.js';
 import mailRoutes from './routes/mail.js';
 import featuresRoutes from './routes/features.js';
 import sheRoutes from './routes/she.js';
+import inductionLetterRoutes from './routes/inductionLetter.js';
 import { startWhatsApp, shutdownWhatsApp } from './wa/client.js';
 import { verifyEmailConnection } from './mail/client.js';
 
@@ -71,6 +72,7 @@ app.use('/api/wa', waRoutes);
 app.use('/api/mail', mailRoutes);
 app.use('/api/features', featuresRoutes);
 app.use('/api/she', sheRoutes);
+app.use('/api/induction-letter', inductionLetterRoutes);
 app.use('/api/public', publicRouter);
 
 app.use((req, res) => res.status(404).json({ error: `Endpoint ${req.method} ${req.path} tidak ditemukan` }));

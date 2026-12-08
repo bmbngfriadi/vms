@@ -62,6 +62,13 @@ export const FEATURES = [
     defaultRoles: ['ADMIN', 'SECURITY', 'MANAGEMENT']
   },
   {
+    key: 'page.induction_letter',
+    label: 'Generate Surat Pengantar Induksi K3L',
+    group: 'Halaman',
+    description: 'Membuat dan mengunduh Surat Pengantar Induksi K3L resmi (FM-SHE-36) dalam format PDF.',
+    defaultRoles: ['ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT']
+  },
+  {
     key: 'she.induction_action',
     label: 'Verifikasi Safety Induction',
     group: 'Data Kunjungan',

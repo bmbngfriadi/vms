@@ -23,6 +23,7 @@
     "helmet": "^7.1.0",
     "jsonwebtoken": "^9.0.2",
     "nodemailer": "^10.6.4",
+    "pdf-lib": "^1.17.1",
     "pino": "^9.2.0",
     "qrcode": "^1.5.3",
     "tesseract.js": "5.0.5",
