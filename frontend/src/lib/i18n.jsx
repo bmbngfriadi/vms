@@ -1,207 +1,98 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { EXACT_ID_TO_EN, translatePhraseIdToEn } from './translations.js';
 
-// Pemetaan frasa umum langsung (Exact / Normalized Phrase Matcher)
-const PHRASE_ID_TO_EN = {
-  // Menu & Modul
-  'informasi tamu she': 'SHE Induction Data',
-  'informasi tamu she (pekerjaan lapangan)': 'SHE Induction Data (Field Work)',
-  'data induction she': 'SHE Induction Data',
-  'data kunjungan': 'Visitor Records',
-  'scan barcode': 'Scan Barcode',
-  'scan barcode kunjungan': 'Scan Visitor Pass Barcode',
-  'manajemen fitur': 'Feature Management',
-  'master data': 'Master Data',
-  'profil saya': 'My Profile',
-  'keluar sistem': 'Sign Out',
-  'mode terang': 'Light Mode',
-  'mode gelap': 'Dark Mode',
-  'registrasi tamu (walk-in)': 'Guest Registration (Walk-in)',
+const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE']);
+const ATTRS_TO_TRANSLATE = ['placeholder', 'title', 'aria-label'];
+const originalTextMap = new WeakMap();
+const originalAttrMap = new WeakMap();
 
-  // SHE Induction
-  'papan informasi kedatangan tamu pekerjaan pabrik yang butuh safety induction oleh tim she':
-    'HSE Safety Induction monitoring board for plant work visitors by SHE Team',
-  'papan pemantauan dan verifikasi safety induction k3 bagi tamu pekerjaan pabrik':
-    'HSE Safety Induction monitoring & verification board for plant work visitors',
-  'total tamu pekerjaan': 'Total Field Visitors',
-  'sedang aktif di pabrik': 'Currently Inside Plant',
-  'tamu pekerjaan hari ini': "Today's Field Visitors",
-  'menunggu masuk': 'Waiting Check-In',
-  'tamu office hari ini': 'Office Visitors Today',
-  'sudah di induction': 'Induction Completed',
-  'butuh di induction': 'Needs Safety Induction',
-  'butuh induction she': 'Needs SHE Induction',
-  'ter-induction': 'Inducted',
-  'sudah induction': 'Inducted',
-  'induction selesai': 'Induction Done',
-  'ubah ke belum induction': 'Revert to Not Inducted',
-  'tandai sudah di induction': 'Mark as Inducted',
-  'pengaturan wa she': 'SHE WhatsApp Settings',
-  'pengaturan notifikasi k3 / she': 'HSE / SHE Notification Settings',
-  'sedang di pabrik': 'Inside Plant',
-  'hari ini': 'Today',
-  'semua riwayat': 'All History',
-  'headcount tamu di lapangan': 'Active field visitors headcount',
-  'total sesi pekerjaan hari ini': 'Total field work sessions today',
-  'terjadwal / belum check-in': 'Scheduled / not checked in',
-  'tanpa pekerjaan fisik (no induction)': 'No physical work (no induction)',
-  'tanpa pekerjaan fisik': 'No physical work',
-  'rincian pekerjaan di area pabrik / lapangan:': 'Work Details in Plant / Field Area:',
-  'status pelaksanaan safety induction:': 'Safety Induction Execution Status:',
-  'daftar seluruh tamu': 'All Visitors List',
-  'daftar nama seluruh tamu': 'All Visitors Name List',
-  'nomor badge setiap tamu': 'Badge Number for Each Visitor',
-  'catatan security (opsional)': 'Security Notes (Optional)',
-  'nomor polisi': 'License Plate',
-  'nomor polisi kendaraan': 'Vehicle License Plate',
-  'foto identitas (ktp / sim)': 'Identity Photo (ID Card / Driver License)',
-  'ketuk untuk melihat foto penuh & periksa': 'Tap to view full photo & inspect',
-  'klik untuk melihat ukuran penuh': 'Click to view full size',
+function shouldSkipElement(el) {
+  if (!el) return true;
+  if (SKIP_TAGS.has(el.tagName)) return true;
+  if (el.closest?.('[data-no-translate="true"]')) return true;
+  return false;
+}
 
-  // Tombol Aksi Kritis
-  'konfirmasi check-in (tamu masuk)': 'CONFIRM CHECK-IN (GUEST ENTRY)',
-  'konfirmasi check-out (tamu keluar)': 'CONFIRM CHECK-OUT (GUEST EXIT)',
-  'tampilkan gambar barcode tamu': 'Show Guest Barcode Image',
-  'detail & salin': 'Details & Copy',
-  'simpan perubahan': 'Save Changes',
-  'batal': 'Cancel',
-  'hapus': 'Delete',
-  'simpan': 'Save',
-  'kembali': 'Back',
-  'tutup': 'Close',
-  'segarkan': 'Refresh',
-  'terapkan filter': 'Apply Filter',
-  'unduh laporan excel (.xlsx)': 'Download Excel Report (.xlsx)',
-  'unduh excel (.xlsx)': 'Download Excel (.xlsx)',
-  'buat janji temu (pre-reg)': 'New Appointment (Pre-Reg)',
-  'daftarkan tamu pre-reg': 'Pre-Register Guest',
-  'buka scanner barcode': 'Open Barcode Scanner',
+function applyDomTranslation(root, lang) {
+  if (!root) return;
 
-  // Area & K3 Pass Notice
-  'area kantor (office)': 'Office Area',
-  'area pabrik / lapangan': 'Plant / Field Area',
-  'wajib induction k3': 'HSE Induction Required',
-  'perlu safety induction tim she': 'Requires SHE Safety Induction',
-  'tamu memiliki agenda pekerjaan di area operasional pabrik. silakan ikuti safety induction bersama tim k3 / she sebelum memulai pekerjaan.':
-    'Guest has scheduled work in the plant operational area. Please undergo Safety Induction with HSE / SHE Team before starting work.',
-  'sudah melakukan safety induction she': 'Safety Induction Completed',
-  'tamu telah diverifikasi dan menyelesaikan safety induction k3 bersama tim she.':
-    'Guest has been verified and completed Safety Induction with SHE Team.',
-  'rencana pekerjaan': 'Planned Work',
-  'rencana kerja': 'Work Plan',
+  // 1. Text Nodes
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walker.nextNode())) {
+    const parent = node.parentElement;
+    if (shouldSkipElement(parent)) continue;
 
-  // Dialog & Konfirmasi
-  'konfirmasi tindakan': 'Action Confirmation',
-  'apakah anda yakin ingin memproses check-in untuk tamu ini?':
-    'Are you sure you want to confirm check-in for this guest?',
-  'apakah anda yakin ingin memproses check-out untuk tamu ini? pastikan kartu badge fisik telah dikembalikan ke pos security.':
-    'Are you sure you want to confirm check-out for this guest? Please ensure physical badge cards have been returned to security post.',
-  'ya, konfirmasi check-in': 'Yes, Confirm Check-In',
-  'ya, konfirmasi check-out': 'Yes, Confirm Check-Out',
-  'apakah anda yakin ingin keluar dari sistem visitor management?':
-    'Are you sure you want to sign out from the Visitor Management system?',
-  'ya, keluar': 'Yes, Sign Out',
+    if (lang === 'en') {
+      const current = node.nodeValue || '';
+      if (!current.trim()) continue;
+      // Simpan teks asli ID sebelum diterjemahkan (atau perbarui jika React mengganti konten)
+      let orig = originalTextMap.get(node);
+      if (orig === undefined) {
+        const next = translatePhraseIdToEn(current);
+        if (next !== current) {
+          originalTextMap.set(node, current);
+          node.nodeValue = next;
+        }
+      } else {
+        const expectedEn = translatePhraseIdToEn(orig);
+        if (current !== expectedEn) {
+          // React baru saja memperbarui node ini dengan teks baru
+          const next = translatePhraseIdToEn(current);
+          if (next !== current) {
+            originalTextMap.set(node, current);
+            node.nodeValue = next;
+          } else {
+            originalTextMap.delete(node);
+          }
+        }
+      }
+    } else {
+      const orig = originalTextMap.get(node);
+      if (orig !== undefined) {
+        node.nodeValue = orig;
+        originalTextMap.delete(node);
+      }
+    }
+  }
 
-  // Search & Filter
-  'cari tamu / instansi / pekerjaan...': 'Search guest / company / work...',
-  'cari no. kunjungan, nama tamu, perusahaan...': 'Search visit no, guest name, company...',
-  'tidak ada data tamu pekerjaan pada filter ini.': 'No field guest data found for this filter.',
-  'tidak ada data pada periode ini.': 'No data found for this period.',
-  'semua status': 'All Statuses',
-  'reset filter': 'Reset Filter'
-};
+  // 2. Attributes (placeholder, title, aria-label)
+  const elements = root.querySelectorAll?.('[placeholder], [title], [aria-label]') || [];
+  elements.forEach((el) => {
+    if (shouldSkipElement(el)) return;
+    let saved = originalAttrMap.get(el);
 
-// Kamus leksikal otomatis untuk kata-kata per kata
-const LEXICON_ID_TO_EN = {
-  'masuk': 'entry',
-  'keluar': 'exit',
-  'daftar': 'register',
-  'simpan': 'save',
-  'batal': 'cancel',
-  'hapus': 'delete',
-  'ubah': 'edit',
-  'tambah': 'add',
-  'cari': 'search',
-  'unduh': 'download',
-  'laporan': 'report',
-  'pengaturan': 'settings',
-  'kunjungan': 'visits',
-  'tamu': 'visitor',
-  'profil': 'profile',
-  'kata sandi': 'password',
-  'departemen': 'department',
-  'petugas': 'officer',
-  'status': 'status',
-  'keperluan': 'purpose',
-  'waktu': 'time',
-  'tanggal': 'date',
-  'durasi': 'duration',
-  'nomor': 'number',
-  'identitas': 'identity',
-  'kamera': 'camera',
-  'foto': 'photo',
-  'berhasil': 'success',
-  'gagal': 'failed',
-  'aktif': 'active',
-  'nonaktif': 'inactive',
-  'menunggu': 'waiting',
-  'disetujui': 'approved',
-  'ditolak': 'rejected',
-  'dibatalkan': 'cancelled',
-  'fitur': 'features',
-  'pengguna': 'users',
-  'selesai': 'completed',
-  'semua': 'all',
-  'terapkan': 'apply',
-  'rincian': 'details',
-  'aksi': 'action',
-  'terjadwal': 'scheduled',
-  'pabrik': 'plant',
-  'tutup': 'close',
-  'kembali': 'back',
-  'pekerjaan': 'work',
-  'lapangan': 'field',
-  'kantor': 'office',
-  'area': 'area',
-  'keselamatan': 'safety',
-  'kesehatan': 'health',
-  'lingkungan': 'environment',
-  'keamanan': 'security',
-  'kartu': 'card',
-  'rombongan': 'group',
-  'orang': 'people',
-  'sesi': 'session',
-  'instansi': 'company',
-  'perusahaan': 'company',
-  'kendaraan': 'vehicle',
-  'polisi': 'plate',
-  'catatan': 'notes',
-  'opsional': 'optional',
-  'wajib': 'mandatory',
-  'langkah': 'step',
-  'validasi': 'validation',
-  'konfirmasi': 'confirmation',
-  'kirim': 'send',
-  'ulang': 'resend',
-  'salin': 'copy',
-  'notifikasi': 'notification',
-  'tujuan': 'destination',
-  'penanggung': 'person-in',
-  'jawab': 'charge',
-  'peringatan': 'warning',
-  'segarkan': 'refresh',
-  'riwayat': 'history',
-  'seluruh': 'all',
-  'bawaan': 'default',
-  'khusus': 'custom',
-  'terkunci': 'locked',
-  'informasi': 'information',
-  'data': 'data',
-  'hari': 'day',
-  'ini': 'today',
-  'butuh': 'needs',
-  'sudah': 'already',
-  'belum': 'not yet'
-};
+    for (const attr of ATTRS_TO_TRANSLATE) {
+      if (!el.hasAttribute(attr)) continue;
+      const val = el.getAttribute(attr) || '';
+      if (lang === 'en') {
+        if (!saved) saved = {};
+        if (saved[attr] === undefined) {
+          const next = translatePhraseIdToEn(val);
+          if (next !== val) {
+            saved[attr] = val;
+            originalAttrMap.set(el, saved);
+            el.setAttribute(attr, next);
+          }
+        } else {
+          const expectedEn = translatePhraseIdToEn(saved[attr]);
+          if (val !== expectedEn) {
+            const next = translatePhraseIdToEn(val);
+            if (next !== val) {
+              saved[attr] = val;
+              el.setAttribute(attr, next);
+            } else {
+              delete saved[attr];
+            }
+          }
+        }
+      } else if (saved && saved[attr] !== undefined) {
+        el.setAttribute(attr, saved[attr]);
+        delete saved[attr];
+      }
+    }
+  });
+}
 
 const DICTIONARY = {
   id: {
@@ -211,6 +102,7 @@ const DICTIONARY = {
     'nav.visits': 'Data Kunjungan',
     'nav.visits_short': 'Kunjungan',
     'nav.she': 'Data Induction SHE',
+    'nav.induction_letter': 'Generate Surat Pengantar Induksi K3L',
     'nav.reports': 'Laporan',
     'nav.master': 'Master Data',
     'nav.whatsapp': 'WhatsApp Gateway',
@@ -521,6 +413,7 @@ const DICTIONARY = {
     'nav.visits': 'Visitor Records',
     'nav.visits_short': 'Visits',
     'nav.she': 'SHE Induction Data',
+    'nav.induction_letter': 'Generate HSE Induction Cover Letter',
     'nav.reports': 'Reports',
     'nav.master': 'Master Data',
     'nav.whatsapp': 'WhatsApp Gateway',
@@ -607,6 +500,7 @@ const DICTIONARY = {
     'common.status': 'Status',
     'common.in': 'Entry',
     'common.out': 'Exit',
+    'common.today': 'Today',
 
     // Pass & Scan Security
     'pass.checkin_btn': 'CONFIRM CHECK-IN (GUEST ENTRY)',
@@ -683,6 +577,9 @@ const DICTIONARY = {
     'register.full_name': 'Full Name (as in ID) *',
     'register.phone': 'WhatsApp Number *',
     'register.phone_hint': 'Pass barcode & notifications will be sent to this number.',
+    'register.email': 'Guest Email (Optional)',
+    'register.email_hint': 'If provided, the QR Code pass & visit notifications will also be sent to this email.',
+    'register.btn_register_another': 'Register Another Visitor',
     'register.identity_photo': 'Identity Photo (KTP / Driver License / Passport) *',
     'register.identity_photo_desc': 'Clear original ID photo is required.',
     'register.identity_number': 'Identity Number (NIK / SIM / Passport)',
@@ -741,6 +638,9 @@ const DICTIONARY = {
     'dashboard.recent_activity': 'Recent Visit Activities',
     'dashboard.btn_quick_register': 'Pre-Register Guest',
     'dashboard.btn_scan': 'Open QR Scanner',
+    'dashboard.trend_7d': 'Visits in Last 7 Days',
+    'dashboard.by_department': 'Visitors by Department',
+    'dashboard.empty_dept': 'No visitors today yet.',
 
     // Visits Page
     'visits.title': 'Visitor Records',
@@ -805,8 +705,8 @@ const DICTIONARY = {
     'scan.manual_search': 'Manual Visit Number Search',
 
     // WhatsApp Page
-    'wa.title': 'WhatsApp Gateway',
-    'wa.subtitle': 'Baileys connection monitoring and system notification logs.',
+    'wa.title': 'Notification Gateway (WhatsApp & Email)',
+    'wa.subtitle': 'WhatsApp & Email SMTP connections for visit barcodes and automatic notifications.',
     'wa.status_connected': 'Connected',
     'wa.status_disconnected': 'Disconnected',
     'wa.status_connecting': 'Connecting…',
@@ -847,6 +747,40 @@ export function I18nProvider({ children }) {
       localStorage.setItem('vms_lang', lang);
     } catch { }
     document.documentElement.lang = lang;
+
+    let rafId = null;
+    let isApplying = false;
+
+    const run = () => {
+      if (isApplying) return;
+      isApplying = true;
+      try {
+        applyDomTranslation(document.body, lang);
+      } finally {
+        isApplying = false;
+      }
+    };
+
+    run();
+    const timer = setTimeout(run, 120);
+
+    const observer = new MutationObserver(() => {
+      if (isApplying) return;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(run);
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true
+    });
+
+    return () => {
+      clearTimeout(timer);
+      if (rafId) cancelAnimationFrame(rafId);
+      observer.disconnect();
+    };
   }, [lang]);
 
   const toggleLang = () => {
@@ -854,13 +788,7 @@ export function I18nProvider({ children }) {
   };
 
   /**
-   * Translates a key or fallback phrase.
-   * Priority:
-   * 1. Exact key match in DICTIONARY[lang]
-   * 2. If lang === 'id', return fallback || key
-   * 3. Exact phrase match in PHRASE_ID_TO_EN
-   * 4. Match in DICTIONARY.id value -> corresponding DICTIONARY.en
-   * 5. Smart lexical & word-by-word substitution via LEXICON_ID_TO_EN
+   * Translates a key or fallback phrase cleanly without broken word-by-word substitution.
    */
   const t = (key, fallback) => {
     if (!key) return '';
@@ -880,9 +808,14 @@ export function I18nProvider({ children }) {
 
     const normalized = textToTranslate.trim().toLowerCase();
 
-    // 2. Cek kamus frasa terpadu (Phrase Matcher)
-    if (PHRASE_ID_TO_EN[normalized]) {
-      return PHRASE_ID_TO_EN[normalized];
+    // 2. Cek kamus frasa & pola terpadu
+    if (EXACT_ID_TO_EN[normalized]) {
+      return EXACT_ID_TO_EN[normalized];
+    }
+
+    const patternTranslated = translatePhraseIdToEn(textToTranslate);
+    if (patternTranslated !== textToTranslate) {
+      return patternTranslated;
     }
 
     // 3. Cek apakah fallback string itu sendiri terdaftar sebagai value di kamus bahasa Indonesia
@@ -892,22 +825,7 @@ export function I18nProvider({ children }) {
       }
     }
 
-    // 4. Terjemahan leksikal otomatis untuk bahasa Inggris jika belum ada di kamus
-    const words = textToTranslate.split(/(\s+|[,.:;?!()\-]+)/);
-    const translatedWords = words.map((w) => {
-      const lower = w.toLowerCase().trim();
-      if (!lower) return w;
-      if (LEXICON_ID_TO_EN[lower]) {
-        const match = LEXICON_ID_TO_EN[lower];
-        if (w[0] === w[0].toUpperCase()) {
-          return match.charAt(0).toUpperCase() + match.slice(1);
-        }
-        return match;
-      }
-      return w;
-    });
-
-    return translatedWords.join('');
+    return textToTranslate;
   };
 
   return (

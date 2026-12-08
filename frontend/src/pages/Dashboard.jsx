@@ -10,7 +10,7 @@ import WalkInQrModal from '../components/WalkInQrModal.jsx';
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { confirm } = useDialog();
   const navigate = useNavigate();
   const [data, setData] = useState(null);
@@ -150,7 +150,7 @@ export default function Dashboard() {
                   style={{ height: `${t.count > 0 ? Math.max(6, (t.count / maxTrend) * 110) : 4}px` }}
                 />
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  {t.date.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' })}
+                  {t.date.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', { day: '2-digit', month: 'short' })}
                 </div>
               </div>
             ))}
