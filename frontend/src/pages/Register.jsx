@@ -325,8 +325,8 @@ export default function Register() {
   // ================= TAMPILAN HASIL REGISTRASI SUKSES (QR PASS) =================
   if (result) {
     return (
-      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 py-6 sm:py-10 px-3 sm:px-4 text-slate-800 dark:text-slate-100 transition-colors flex flex-col justify-center items-center">
-        <div className="max-w-md w-full mx-auto space-y-4">
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 dark:bg-slate-950 py-6 sm:py-10 px-3 sm:px-4 text-slate-800 dark:text-slate-100 transition-colors flex flex-col justify-center items-center">
+        <div className="max-w-md w-full min-w-0 mx-auto space-y-4">
           {/* Header Brand */}
           <div className="flex items-center justify-center gap-2.5 mb-2">
             <div className="bg-white dark:bg-slate-800 p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs shrink-0">
@@ -401,8 +401,8 @@ export default function Register() {
 
   // ================= TAMPILAN FORMULIR PENDAFTARAN TAMU =================
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 py-3 sm:py-6 px-3 sm:px-4 text-slate-800 dark:text-slate-100 transition-colors">
-      <div className="max-w-2xl mx-auto">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 dark:bg-slate-950 py-3 sm:py-6 px-3 sm:px-4 text-slate-800 dark:text-slate-100 transition-colors">
+      <div className="max-w-2xl w-full min-w-0 mx-auto">
         {/* ================= HEADER BRANDING PROPORSIONAL MOBILE ================= */}
         <header className="mb-3 sm:mb-5 flex items-center justify-between gap-2 bg-white/60 dark:bg-slate-900/60 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -473,8 +473,8 @@ export default function Register() {
                 </h2>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3.5 sm:gap-4">
-                <div className="sm:col-span-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 w-full min-w-0">
+                <div className="sm:col-span-2 min-w-0">
                   <label className="label">{t('register.full_name', 'Nama Lengkap (sesuai KTP) *')}</label>
                   <input
                     className="input text-sm py-2.5 px-3 rounded-xl"
@@ -485,19 +485,19 @@ export default function Register() {
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <div className="flex items-center justify-between mb-1.5">
+                <div className="sm:col-span-2 min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
                     <label className="label mb-0">{t('register.phone', 'Nomor WhatsApp *')}</label>
                     {lookupLoading && (
                       <span className="text-[11px] text-brand-600 dark:text-brand-400 flex items-center gap-1 font-medium">
-                        <Loader2 size={12} className="animate-spin" />
-                        Mengecek data tamu...
+                        <Loader2 size={12} className="animate-spin shrink-0" />
+                        <span>Mengecek data tamu...</span>
                       </span>
                     )}
                     {!lookupLoading && returningVisitor && useExistingPhoto && (
                       <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
-                        <ShieldCheck size={13} />
-                        Tamu Terdaftar Ditemukan
+                        <ShieldCheck size={13} className="shrink-0" />
+                        <span>Tamu Terdaftar Ditemukan</span>
                       </span>
                     )}
                   </div>
@@ -531,23 +531,23 @@ export default function Register() {
                 </div>
 
                 {/* Kolom Foto Identitas (Otomatis terisi jika tamu berulang dengan Nama & WhatsApp cocok) */}
-                <div className="sm:col-span-2">
+                <div className="sm:col-span-2 min-w-0">
                   {returningVisitor && useExistingPhoto ? (
-                    <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 sm:p-4 shadow-xs space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                    <div className="rounded-2xl border-2 border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 sm:p-4 shadow-xs space-y-3 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <ShieldCheck size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
                           <span className="text-xs sm:text-sm font-bold text-emerald-800 dark:text-emerald-200">
                             Data Identitas Ditemukan
                           </span>
                         </div>
-                        <span className="text-[10px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-2.5 py-0.5 rounded-full">
+                        <span className="text-[10px] sm:text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-100 dark:bg-emerald-900/60 px-2.5 py-0.5 rounded-full shrink-0">
                           Tamu Terdaftar
                         </span>
                       </div>
 
-                      <div className="flex items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60">
-                        <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 min-w-0">
+                        <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
                           <button
                             type="button"
                             onClick={() => setPreviewPhotoModal(true)}
@@ -557,21 +557,21 @@ export default function Register() {
                             <img
                               src={form.identityPhoto || returningVisitor.identityPhoto}
                               alt="Foto Identitas Tersimpan"
-                              className="w-16 h-12 sm:w-20 sm:h-14 object-cover group-hover:scale-105 transition-transform"
+                              className="w-14 h-11 sm:w-20 sm:h-14 object-cover group-hover:scale-105 transition-transform"
                             />
                             <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                               <Eye size={15} />
                             </div>
                           </button>
 
-                          <div className="min-w-0">
+                          <div className="flex-1 min-w-0">
                             <p className="text-xs sm:text-[13px] font-bold text-slate-900 dark:text-white truncate">
                               {form.fullName}
                             </p>
                             <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
                               {form.identityNumber ? `No. Identitas: ${form.identityNumber}` : 'Foto Identitas Tersedia'}
                             </p>
-                            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">
+                            <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5 break-words">
                               ✓ Foto KTP otomatis digunakan, tidak perlu foto manual lagi
                             </p>
                           </div>
@@ -638,13 +638,13 @@ export default function Register() {
                   )}
                 </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
                     <label className="label mb-0">
                       {t('register.identity_number', 'No. Identitas (KTP/SIM/Paspor)')}
                     </label>
                     {form.identityNumber && (
-                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
+                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded shrink-0">
                         {t('register.can_edit', 'Dapat Dikoreksi')}
                       </span>
                     )}
@@ -681,8 +681,8 @@ export default function Register() {
                 </h2>
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-3.5 sm:gap-4">
-                <div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 w-full min-w-0">
+                <div className="min-w-0">
                   <label className="label">{t('register.department', 'Departemen Tujuan *')}</label>
                   <select
                     className="input text-sm py-2.5 px-3 rounded-xl"

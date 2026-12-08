@@ -134,7 +134,7 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="card p-4 sm:p-5 lg:col-span-2">
           <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             {t('dashboard.trend_7d', 'Kunjungan 7 Hari Terakhir')}

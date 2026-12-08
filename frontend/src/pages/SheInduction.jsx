@@ -42,22 +42,22 @@ function StatCard({ icon: Icon, label, value, tone = 'brand', subtext }) {
   };
 
   return (
-    <div className="card p-4 flex items-center justify-between gap-3 border transition-shadow hover:shadow-xs">
-      <div>
-        <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+    <div className="card p-3 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 border transition-shadow hover:shadow-xs min-w-0">
+      <div className="min-w-0 flex-1">
+        <div className="text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 break-words">
           {label}
         </div>
-        <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+        <div className="text-lg sm:text-2xl font-black text-slate-900 dark:text-white mt-0.5 sm:mt-1 leading-tight">
           {value}
         </div>
         {subtext && (
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+          <div className="text-[10.5px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 break-words">
             {subtext}
           </div>
         )}
       </div>
-      <div className={`p-3 rounded-2xl border shrink-0 ${tones[tone]}`}>
-        <Icon size={22} strokeWidth={2.2} />
+      <div className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border shrink-0 ${tones[tone]}`}>
+        <Icon className="w-4 h-4 sm:w-[22px] sm:h-[22px]" strokeWidth={2.2} />
       </div>
     </div>
   );

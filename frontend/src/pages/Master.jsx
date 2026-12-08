@@ -159,7 +159,7 @@ function Departments() {
   };
 
   return (
-    <div className="grid lg:grid-cols-3 gap-5 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
       <div className="card p-4 sm:p-5 lg:col-span-2 overflow-hidden">
         {/* ================= CARD LIST DEPARTEMEN MOBILE (< md) ================= */}
         <div className="md:hidden space-y-2.5">

@@ -5,10 +5,33 @@
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;
+    max-width: 100%;
+    overflow-x: clip;
   }
 
   body {
     @apply bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100 antialiased;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  #root {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  /* Cegah grid blowout & select/input intrinsic overflow di Android Chrome (Blink) */
+  .grid > * {
+    min-width: 0;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
   }
 
   /* Mencegah input tanggal & waktu WebKit / iOS Safari (iPhone) overflow / offside */
@@ -36,8 +59,14 @@
 }
 
 @layer components {
+  /* Default track minmax(0, 1fr) untuk .grid tanpa grid-cols-* di layar mobile;
+     otomatis tertimpa oleh utility grid-cols-* / sm:grid-cols-* di @layer utilities */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .card {
-    @apply bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl transition-colors;
+    @apply bg-white border border-slate-200 dark:bg-slate-900 dark:border-slate-800 rounded-xl transition-colors max-w-full min-w-0;
   }
 
   .label {

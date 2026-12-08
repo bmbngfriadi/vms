@@ -164,7 +164,7 @@ export default function Features() {
           <Loader2 className="animate-spin inline" size={18} />
         </div>
       ) : (
-        <div className="grid lg:grid-cols-[300px_1fr] gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-5 items-start">
           {/* Daftar user */}
           <div className="card overflow-hidden">
             <div className="p-3 border-b border-slate-200 dark:border-slate-800">

@@ -269,7 +269,7 @@ export default function WhatsApp() {
 
       {error && <div className="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>}
 
-      <div className="grid lg:grid-cols-3 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <div className="card p-5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Status Koneksi</h2>
@@ -423,7 +423,7 @@ export default function WhatsApp() {
           </div>
 
           {isAdmin && (
-            <form onSubmit={addRecipient} className="mt-4 grid sm:grid-cols-5 gap-2.5">
+            <form onSubmit={addRecipient} className="mt-4 grid grid-cols-1 sm:grid-cols-5 gap-2.5">
               <input
                 className="input"
                 placeholder="Nama Lengkap"
@@ -520,7 +520,7 @@ export default function WhatsApp() {
         )}
 
         {isAdmin && (
-          <form onSubmit={sendTestEmail} className="grid sm:grid-cols-4 gap-2.5 pt-1">
+          <form onSubmit={sendTestEmail} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-1">
             <input
               type="email"
               className="input"
@@ -557,7 +557,7 @@ export default function WhatsApp() {
           <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             {t('wa.test_send', 'Kirim Pesan Uji Coba')}
           </h2>
-          <form onSubmit={sendTest} className="mt-3 grid sm:grid-cols-4 gap-2.5">
+          <form onSubmit={sendTest} className="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
             <input
               className="input"
               placeholder="Nomor tujuan (0812…)"

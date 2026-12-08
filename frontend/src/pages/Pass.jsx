@@ -312,8 +312,8 @@ export default function Pass() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 py-4 sm:py-8 px-3 sm:px-4 text-slate-800 dark:text-slate-100 transition-colors">
-      <div className="max-w-lg mx-auto space-y-4">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 dark:bg-slate-950 py-4 sm:py-8 px-3 sm:px-4 text-slate-800 dark:text-slate-100 transition-colors">
+      <div className="max-w-lg w-full min-w-0 mx-auto space-y-4">
         {/* ================= HEADER BRANDING ================= */}
         <header className="flex items-center justify-between gap-2 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-xs">
           <div className="flex items-center gap-2 min-w-0">

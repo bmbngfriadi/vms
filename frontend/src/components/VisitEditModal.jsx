@@ -195,7 +195,7 @@ export default function VisitEditModal({ visit, onClose, onSaved, onDeleted }) {
   return (
     <Modal title={`Edit Kunjungan ${visit.visitNumber}`} onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-4">
-        <div className="grid sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
           <div className="sm:col-span-2">
             <label className="label">Nama Tamu *</label>
             <input className="input" value={form.fullName} onChange={set('fullName')} required />

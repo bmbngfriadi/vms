@@ -151,7 +151,7 @@ export default function Visits() {
       </div>
 
       <div className="card p-4">
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full min-w-0">
           <div className="relative">
             <Search size={15} className="absolute left-3 top-2.5 text-slate-400 dark:text-slate-500" />
             <input
@@ -1013,7 +1013,7 @@ function CreateModal({ user, onClose, onCreated }) {
             <input className="input" value={form.fullName} onChange={set('fullName')} required />
           </div>
           <div className="w-full min-w-0">
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
               <label className="label mb-0">{t('register.phone', 'No. WhatsApp Tamu *')}</label>
               {lookupLoading && (
                 <span className="text-[11px] text-brand-600 dark:text-brand-400 flex items-center gap-1 font-medium">

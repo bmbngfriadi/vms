@@ -130,7 +130,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen grid lg:grid-cols-2 bg-slate-50 dark:bg-slate-950 transition-colors">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip grid grid-cols-1 lg:grid-cols-2 bg-slate-50 dark:bg-slate-950 transition-colors">
       {/* Kolom Kiri: Branding Perusahaan Industri */}
       <div className="hidden lg:flex flex-col justify-between bg-brand-500 p-12 relative overflow-hidden shadow-2xl">
         <div className="relative z-10">

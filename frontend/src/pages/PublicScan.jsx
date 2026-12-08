@@ -84,8 +84,8 @@ export default function PublicScan() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 px-4 py-6 text-slate-800 dark:text-slate-100 transition-colors">
-      <div className="max-w-md mx-auto">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-100 dark:bg-slate-950 px-4 py-6 text-slate-800 dark:text-slate-100 transition-colors">
+      <div className="max-w-md w-full min-w-0 mx-auto">
         <div className="flex items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-3 min-w-0">
             <div className="bg-white dark:bg-slate-800 p-1 rounded-xl border border-slate-200 dark:border-slate-700 shadow-xs shrink-0">

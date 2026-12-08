@@ -359,7 +359,7 @@ export default function Scan() {
         </button>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         {/* Panel kamera */}
         <div className="card p-5">
           <div className="flex items-center justify-between mb-3">
