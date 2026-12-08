@@ -13,7 +13,8 @@ import {
   FileText,
   Sparkles,
   Check,
-  X
+  X,
+  Upload
 } from 'lucide-react';
 import { endpoints, errMsg, todayISO } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -60,8 +61,38 @@ function createInitialForm() {
     city: 'Batam',
     letterDate: todayISO(),
     preparedByName: '',
-    approvedByName: ''
+    approvedByName: '',
+    preparedBySignature: '',
+    approvedBySignature: ''
   };
+}
+
+function fileToSignatureDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve('');
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Gagal membaca file tanda tangan'));
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      // Jika sudah PNG atau JPG/JPEG, langsung gunakan (menjaga transparansi PNG)
+      if (/^data:image\/(png|jpe?g);base64,/i.test(raw)) {
+        return resolve(raw);
+      }
+      // Konversi format gambar lain (mis. WebP) ke PNG via canvas
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format gambar tanda tangan tidak didukung. Gunakan PNG atau JPG.'));
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.src = raw;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function InductionLetter() {
@@ -160,6 +191,23 @@ export default function InductionLetter() {
     }));
   };
 
+  const handleSignatureUpload = async (field, e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Ukuran file tanda tangan maksimal 5 MB.');
+      return;
+    }
+    try {
+      setError('');
+      const dataUrl = await fileToSignatureDataUrl(file);
+      setForm((c) => ({ ...c, [field]: dataUrl }));
+    } catch (err) {
+      setError(err.message || 'Gagal memuat file tanda tangan');
+    }
+  };
+
   const buildPayload = () => {
     const [yyyy = '', mm = '', dd = ''] = (form.letterDate || todayISO()).split('-');
     return {
@@ -178,7 +226,9 @@ export default function InductionLetter() {
       dateMonth: mm,
       dateYear: yyyy,
       preparedByName: form.preparedByName,
-      approvedByName: form.approvedByName
+      approvedByName: form.approvedByName,
+      preparedBySignature: form.preparedBySignature,
+      approvedBySignature: form.approvedBySignature
     };
   };
 
@@ -613,25 +663,102 @@ export default function InductionLetter() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="min-w-0">
-              <label className="label">Dibuat oleh (HCGA Dept.)</label>
-              <input
-                type="text"
-                className="input text-sm"
-                placeholder="Nama petugas HCGA (opsional)"
-                value={form.preparedByName}
-                onChange={(e) => setForm((c) => ({ ...c, preparedByName: e.target.value }))}
-              />
+            <div className="min-w-0 space-y-2">
+              <div>
+                <label className="label">Dibuat oleh (HCGA Dept.)</label>
+                <input
+                  type="text"
+                  className="input text-sm"
+                  placeholder="Nama petugas HCGA (opsional)"
+                  value={form.preparedByName}
+                  onChange={(e) => setForm((c) => ({ ...c, preparedByName: e.target.value }))}
+                />
+              </div>
+              <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Tanda Tangan HCGA Dept.
+                  </span>
+                  {form.preparedBySignature && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((c) => ({ ...c, preparedBySignature: '' }))}
+                      className="text-[11px] font-semibold text-red-600 hover:underline inline-flex items-center gap-0.5"
+                    >
+                      <X size={12} /> Hapus
+                    </button>
+                  )}
+                </div>
+                {form.preparedBySignature ? (
+                  <div className="h-16 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5">
+                    <img
+                      src={form.preparedBySignature}
+                      alt="Tanda Tangan HCGA Dept."
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-brand-400 hover:text-brand-600 cursor-pointer transition-colors">
+                    <Upload size={14} />
+                    <span>Attach TTD HCGA (PNG/JPG)</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => handleSignatureUpload('preparedBySignature', e)}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
-            <div className="min-w-0">
-              <label className="label">Mengetahui (SHE Dept.)</label>
-              <input
-                type="text"
-                className="input text-sm"
-                placeholder="Nama petugas SHE (opsional)"
-                value={form.approvedByName}
-                onChange={(e) => setForm((c) => ({ ...c, approvedByName: e.target.value }))}
-              />
+
+            <div className="min-w-0 space-y-2">
+              <div>
+                <label className="label">Mengetahui (SHE Dept.)</label>
+                <input
+                  type="text"
+                  className="input text-sm"
+                  placeholder="Nama petugas SHE (opsional)"
+                  value={form.approvedByName}
+                  onChange={(e) => setForm((c) => ({ ...c, approvedByName: e.target.value }))}
+                />
+              </div>
+              <div className="p-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    Tanda Tangan SHE Dept.
+                  </span>
+                  {form.approvedBySignature && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((c) => ({ ...c, approvedBySignature: '' }))}
+                      className="text-[11px] font-semibold text-red-600 hover:underline inline-flex items-center gap-0.5"
+                    >
+                      <X size={12} /> Hapus
+                    </button>
+                  )}
+                </div>
+                {form.approvedBySignature ? (
+                  <div className="h-16 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 flex items-center justify-center p-1.5">
+                    <img
+                      src={form.approvedBySignature}
+                      alt="Tanda Tangan SHE Dept."
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:border-brand-400 hover:text-brand-600 cursor-pointer transition-colors">
+                    <Upload size={14} />
+                    <span>Attach TTD SHE (PNG/JPG)</span>
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(e) => handleSignatureUpload('approvedBySignature', e)}
+                    />
+                  </label>
+                )}
+              </div>
             </div>
           </div>
         </div>

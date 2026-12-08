@@ -183,6 +183,31 @@ function drawStrikes(page, segments) {
   }
 }
 
+async function embedSignatureImage(pdfDoc, dataUrl) {
+  if (!dataUrl || typeof dataUrl !== 'string') return null;
+  const match = dataUrl.match(/^data:image\/(png|jpe?g);base64,(.+)$/i);
+  if (!match) return null;
+  const kind = match[1].toLowerCase();
+  const buf = Buffer.from(match[2], 'base64');
+  if (buf.length === 0) return null;
+  return kind === 'png' ? pdfDoc.embedPng(buf) : pdfDoc.embedJpg(buf);
+}
+
+function drawSignatureInBox(page, img, { x, y, w, h }) {
+  if (!img) return;
+  const scale = Math.min(w / img.width, h / img.height);
+  const drawW = img.width * scale;
+  const drawH = img.height * scale;
+  const drawX = x + (w - drawW) / 2;
+  const drawY = y + (h - drawH) / 2;
+  page.drawImage(img, {
+    x: drawX,
+    y: drawY,
+    width: drawW,
+    height: drawH
+  });
+}
+
 router.post(
   '/generate',
   authenticate,
@@ -206,7 +231,9 @@ router.post(
         dateMonth = '',
         dateYear = '',
         preparedByName = '',
-        approvedByName = ''
+        approvedByName = '',
+        preparedBySignature = '',
+        approvedBySignature = ''
       } = req.body || {};
 
       const templateBytes = fs.readFileSync(TEMPLATE_PATH);
@@ -234,6 +261,10 @@ router.post(
       outDoc.setCreator('VMS System');
 
       const font = await outDoc.embedFont(StandardFonts.TimesRoman);
+      const [preparedSigImg, approvedSigImg] = await Promise.all([
+        embedSignatureImage(outDoc, preparedBySignature).catch(() => null),
+        embedSignatureImage(outDoc, approvedBySignature).catch(() => null)
+      ]);
 
       const selectedCats = Array.isArray(categories) ? new Set(categories) : new Set();
       const selectedDocs = Array.isArray(documents) ? new Set(documents) : new Set();
@@ -366,7 +397,27 @@ router.post(
           align: 'center'
         });
 
-        // 7. Nama Penandatangan (di atas garis HCGA Dept. dan SHE Dept.)
+        // 7. Tanda Tangan (gambar proporsional di tengah kolom) & Nama Penandatangan (HCGA Dept. & SHE Dept.)
+        const hasPreparedName = Boolean(cleanStr(preparedByName));
+        const hasApprovedName = Boolean(cleanStr(approvedByName));
+
+        if (preparedSigImg) {
+          drawSignatureInBox(copiedPage, preparedSigImg, {
+            x: 74,
+            y: hasPreparedName ? 170 : 158,
+            w: 98,
+            h: hasPreparedName ? 46 : 56
+          });
+        }
+        if (approvedSigImg) {
+          drawSignatureInBox(copiedPage, approvedSigImg, {
+            x: 288,
+            y: hasApprovedName ? 170 : 158,
+            w: 98,
+            h: hasApprovedName ? 46 : 56
+          });
+        }
+
         drawFittedLine(copiedPage, preparedByName, {
           x: 74,
           y: 158.5,
