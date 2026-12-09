@@ -1018,7 +1018,7 @@ function CreateModal({ user, onClose, onCreated }) {
               className="input"
               value={form.email}
               onChange={set('email')}
-              placeholder="nama@perusahaan.com (QR Pass & notifikasi dikirim ke email ini)"
+              placeholder=""
             />
           </div>
 

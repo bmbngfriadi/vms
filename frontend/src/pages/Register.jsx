@@ -537,7 +537,7 @@ export default function Register() {
                     className="input text-sm py-2.5 px-3 rounded-xl"
                     value={form.email}
                     onChange={set('email')}
-                    placeholder="nama@perusahaan.com"
+                    placeholder=""
                   />
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                     {t('register.email_hint', 'Jika diisi, QR Code pass & notifikasi kunjungan juga dikirim ke email ini.')}
