@@ -706,11 +706,11 @@ publicRouter.get('/pics', async (req, res) => {
 
 publicRouter.post('/ocr-id', async (req, res) => {
   try {
-    const { image } = req.body || {};
+    const { image, ocrImage, nikStripImage } = req.body || {};
     if (!image) {
       return res.status(400).json({ error: 'Data foto identitas wajib dikirim' });
     }
-    const result = await recognizeIdentityImage(image);
+    const result = await recognizeIdentityImage(image, { ocrImage, nikStripImage });
     res.json(result);
   } catch (err) {
     console.error('[OCR Error]', err.message);
