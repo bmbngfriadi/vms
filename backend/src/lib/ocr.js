@@ -23,6 +23,7 @@ async function getWorker() {
     try {
       const worker = await createWorker('ind+eng');
       workerInstance = worker;
+      console.log('[OCR] Tesseract worker siap (ind+eng)');
       return worker;
     } catch (err) {
       console.warn('[OCR] Gagal inisialisasi ind+eng, mencoba fallback eng...', err.message);
@@ -37,9 +38,12 @@ async function getWorker() {
   return workerInitPromise;
 }
 
+export function warmOcrWorker() {
+  getWorker().catch((e) => console.warn('[OCR] Pre-warm dilewati:', e?.message));
+}
+
 /**
  * Konversi karakter OCR yang sering tertukar ke digit angka yang benar.
- * Perbaikan: l / I / | / ! / ] / [ -> 1 (bukan 0!)
  */
 function fixOcrDigits(str) {
   return String(str || '')
@@ -94,7 +98,6 @@ export function parseIdentityNumber(text) {
     if (/(?:N\s*[I1l|]\s*K|N1K)/i.test(line)) {
       const afterLabel = line.replace(/^.*?(?:N\s*[I1l|]\s*K|N1K)\s*[:;.\-=]?\s*/i, '');
       const combined = `${afterLabel} ${lines[i + 1] || ''}`;
-      // Ambil token angka/karakter mirip angka yang dipisahkan spasi/strip
       const m = combined.match(/([0-9OoDQlI|!\]\[iZzASsGbTBgq\s\-]{16,24})/);
       if (m) {
         const digits = fixOcrDigits(m[1]);
@@ -147,7 +150,6 @@ export function parseIdentityNumber(text) {
     }
   }
 
-  // Fallback jika ada kandidat 16 digit meski skornya sedang
   if (candidates.length > 0) {
     return { number: candidates[0].number, type: 'KTP', score: candidates[0].score };
   }
@@ -165,11 +167,14 @@ function toBuffer(imageData) {
   return imageData;
 }
 
-async function runRecognize(worker, buf, params = {}) {
-  await worker.setParameters({
-    tessedit_pageseg_mode: params.psm || '6',
-    tessedit_char_whitelist: params.whitelist || ''
-  });
+async function runRecognize(worker, buf, psm = '3') {
+  try {
+    await worker.setParameters({
+      tessedit_pageseg_mode: psm
+    });
+  } catch {
+    // ignore if parameter unsupported
+  }
   const { data } = await worker.recognize(buf);
   return {
     text: data?.text || '',
@@ -179,16 +184,17 @@ async function runRecognize(worker, buf, params = {}) {
 
 /**
  * Proses pembacaan OCR multi-pass yang diserialisasi agar aman terhadap request paralel.
- * Mendukung gambar utama (warna) + opsional gambar hasil pra-proses kontras tinggi (ocrImage)
- * dan potongan khusus area baris NIK (nikStripImage).
+ * Menggunakan PSM 3 (auto page segmentation) untuk gambar penuh KTP agar foto & multi-kolom
+ * tidak mengganggu deteksi baris NIK, serta PSM 6 untuk potongan khusus area NIK.
  */
 export async function recognizeIdentityImage(imageData, options = {}) {
   const task = async () => {
+    const t0 = Date.now();
     try {
       const worker = await getWorker();
+      const origBuf = toBuffer(imageData);
       const enhancedBuf = toBuffer(options.ocrImage);
       const stripBuf = toBuffer(options.nikStripImage);
-      const origBuf = toBuffer(imageData);
 
       let best = null;
       let rawTextSample = '';
@@ -202,14 +208,12 @@ export async function recognizeIdentityImage(imageData, options = {}) {
         }
       };
 
-      // Pass 1: Potongan khusus area baris NIK (jika dikirim dari kamera/crop) — paling akurat & cepat
-      if (stripBuf) {
-        const rStrip = await runRecognize(worker, stripBuf, {
-          psm: '6',
-          whitelist: '0123456789NIKnik: -'
-        });
-        consider(parseIdentityNumber(rStrip.text), rStrip.text);
+      // Pass 1: Gambar asli bersih (PSM 3 — segmentasi otomatis penuh)
+      if (origBuf) {
+        const rOrig = await runRecognize(worker, origBuf, '3');
+        consider(parseIdentityNumber(rOrig.text), rOrig.text);
         if (best?.type === 'KTP' && best.score >= 115) {
+          console.log(`[OCR] Pass 1 (orig) OK: ${best.number} (${Date.now() - t0}ms)`);
           return {
             success: true,
             nik: best.number,
@@ -219,11 +223,12 @@ export async function recognizeIdentityImage(imageData, options = {}) {
         }
       }
 
-      // Pass 2: Gambar penuh hasil pra-proses kontras tinggi (blue-channel KTP wave removal + sharpen)
+      // Pass 2: Gambar hasil pra-proses kontras tinggi (blue-channel KTP wave removal, PSM 3)
       if (enhancedBuf) {
-        const rEnh = await runRecognize(worker, enhancedBuf, { psm: '6', whitelist: '' });
+        const rEnh = await runRecognize(worker, enhancedBuf, '3');
         consider(parseIdentityNumber(rEnh.text), rEnh.text);
         if (best?.type === 'KTP' && best.score >= 100) {
+          console.log(`[OCR] Pass 2 (enhanced) OK: ${best.number} (${Date.now() - t0}ms)`);
           return {
             success: true,
             nik: best.number,
@@ -233,11 +238,15 @@ export async function recognizeIdentityImage(imageData, options = {}) {
         }
       }
 
-      // Pass 3: Gambar asli (fallback untuk SIM/Paspor/KTP dengan pencahayaan khusus)
-      if (origBuf) {
-        const rOrig = await runRecognize(worker, origBuf, { psm: '6', whitelist: '' });
-        consider(parseIdentityNumber(rOrig.text), rOrig.text);
+      // Pass 3: Potongan khusus pita baris NIK (PSM 6)
+      if (stripBuf) {
+        const rStrip = await runRecognize(worker, stripBuf, '6');
+        consider(parseIdentityNumber(rStrip.text), rStrip.text);
       }
+
+      console.log(
+        `[OCR] Selesai (${Date.now() - t0}ms): ${best ? `${best.type} ${best.number} (score=${best.score})` : 'tidak terbaca'}`
+      );
 
       return {
         success: true,
@@ -256,7 +265,6 @@ export async function recognizeIdentityImage(imageData, options = {}) {
     }
   };
 
-  // Serialisasi akses worker agar tidak saling menimpa parameter Tesseract
   const resultPromise = ocrQueue.then(task, task);
   ocrQueue = resultPromise.catch(() => {});
   return resultPromise;

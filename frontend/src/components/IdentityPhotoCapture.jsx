@@ -130,16 +130,18 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 14
     stretched[p] = norm < 0 ? 0 : norm > 255 ? 255 : Math.round(norm);
   }
 
-  // 3. Sharpening 3x3 ringan untuk mempertegas kontur digit NIK
+  // 3. Sharpening lembut (alpha=0.35) agar teks tegas tanpa memperkuat noise sensor kamera
+  const alpha = 0.35;
   for (let y = 1; y < dh - 1; y++) {
     for (let x = 1; x < dw - 1; x++) {
       const p = y * dw + x;
-      const sharp =
-        5 * stretched[p] -
+      const lap =
+        4 * stretched[p] -
         stretched[p - 1] -
         stretched[p + 1] -
         stretched[p - dw] -
         stretched[p + dw];
+      const sharp = Math.round(stretched[p] + alpha * lap);
       const v = sharp < 0 ? 0 : sharp > 255 ? 255 : sharp;
       const o = p * 4;
       d[o] = v;
@@ -150,15 +152,15 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 14
   }
 
   ctx.putImageData(imgData, 0, 0);
-  // PNG lossless agar tidak ada artefak blok JPEG pada teks kecil
-  return c.toDataURL('image/png');
+  // JPEG kualitas tinggi (0.90) menjaga ukuran payload ringan (~120KB) sehingga upload OCR cepat & tidak pernah kena batas 413
+  return c.toDataURL('image/jpeg', 0.9);
 }
 
 /**
  * Siapkan gambar warna bersih (untuk disimpan) + 2 gambar pra-proses OCR
  * (full card & potongan area baris NIK e-KTP) + skor ketajaman.
  */
-function preparePhotoBundle(sourceCanvas, maxDim = 1440) {
+function preparePhotoBundle(sourceCanvas, maxDim = 1280) {
   let w = sourceCanvas.width;
   let h = sourceCanvas.height;
   if (w > maxDim || h > maxDim) {
@@ -178,16 +180,16 @@ function preparePhotoBundle(sourceCanvas, maxDim = 1440) {
   ctx.drawImage(sourceCanvas, 0, 0, w, h);
 
   const sharpness = measureSharpness(cleanCanvas);
-  const displayDataUrl = cleanCanvas.toDataURL('image/jpeg', 0.92);
-  const ocrImage = buildEnhancedOcrDataUrl(cleanCanvas, null, 1400);
+  const displayDataUrl = cleanCanvas.toDataURL('image/jpeg', 0.88);
+  const ocrImage = buildEnhancedOcrDataUrl(cleanCanvas, null, 1280);
 
-  // Potongan khusus pita baris NIK (12%..44% tinggi, 3%..85% lebar) jika orientasi landscape (kartu ID)
+  // Potongan khusus pita baris NIK (12%..46% tinggi, 2%..88% lebar) jika orientasi landscape (kartu ID)
   let nikStripImage = null;
   if (w > h * 1.15) {
     nikStripImage = buildEnhancedOcrDataUrl(
       cleanCanvas,
-      { x: w * 0.03, y: h * 0.12, w: w * 0.82, h: h * 0.34 },
-      1400
+      { x: w * 0.02, y: h * 0.12, w: w * 0.86, h: h * 0.34 },
+      1200
     );
   }
 
@@ -479,13 +481,18 @@ export default function IdentityPhotoCapture({
       const track = streamRef.current?.getVideoTracks?.()[0];
       let croppedCanvas = null;
 
-      // Gunakan hardware still-camera shutter (ImageCapture) di Android Chrome agar jauh lebih tajam
+      // Gunakan hardware still-camera shutter (ImageCapture) jika orientasi cocok dengan video preview
       if (track && typeof window !== 'undefined' && typeof window.ImageCapture === 'function') {
         try {
           const imageCapture = new window.ImageCapture(track);
           const blob = await imageCapture.takePhoto();
           const bitmap = await createImageBitmap(blob);
-          croppedCanvas = cropToGuideFrame(bitmap, bitmap.width, bitmap.height);
+          const vidRatio = (video.videoWidth || 1280) / Math.max(1, video.videoHeight || 720);
+          const bmpRatio = bitmap.width / Math.max(1, bitmap.height);
+          // Pastikan orientasi still photo sama dengan video preview agar crop bingkai KTP akurat
+          if (Math.abs(vidRatio - bmpRatio) < 0.35) {
+            croppedCanvas = cropToGuideFrame(bitmap, bitmap.width, bitmap.height);
+          }
           bitmap.close?.();
         } catch (icErr) {
           console.debug('[Camera] ImageCapture fallback ke frame video:', icErr?.message);

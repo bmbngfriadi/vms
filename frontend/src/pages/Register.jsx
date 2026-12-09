@@ -627,10 +627,18 @@ export default function Register() {
                         value={form.identityPhoto}
                         onChange={(photo) => setForm((curr) => ({ ...curr, identityPhoto: photo }))}
                         onNikDetected={(detectedNik) => {
-                          setForm((curr) => ({
-                            ...curr,
-                            identityNumber: (detectedNik || '').replace(/\D/g, '')
-                          }));
+                          const cleanId = String(detectedNik || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+                          setForm((curr) => {
+                            const names = [...(curr.guestNames || [emptyGuestEntry()])];
+                            if (typeof names[0] === 'object' && names[0]) {
+                              names[0] = { ...names[0], identityNumber: cleanId };
+                            }
+                            return {
+                              ...curr,
+                              identityNumber: cleanId,
+                              guestNames: names
+                            };
+                          });
                         }}
                         required
                       />

@@ -1119,10 +1119,18 @@ function CreateModal({ user, onClose, onCreated }) {
                   value={form.identityPhoto}
                   onChange={(photo) => setForm((c) => ({ ...c, identityPhoto: photo }))}
                   onNikDetected={(detectedNik) => {
-                    setForm((c) => ({
-                      ...c,
-                      identityNumber: (detectedNik || '').replace(/\D/g, '')
-                    }));
+                    const cleanId = String(detectedNik || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+                    setForm((c) => {
+                      const names = [...(c.guestNames || [emptyGuestEntry()])];
+                      if (typeof names[0] === 'object' && names[0]) {
+                        names[0] = { ...names[0], identityNumber: cleanId };
+                      }
+                      return {
+                        ...c,
+                        identityNumber: cleanId,
+                        guestNames: names
+                      };
+                    });
                   }}
                   label="Foto Identitas (KTP/SIM/Paspor) — Opsional"
                   required={false}
