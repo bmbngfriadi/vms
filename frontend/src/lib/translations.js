@@ -306,7 +306,13 @@ export const EXACT_ID_TO_EN = {
   'dapat menerima tamu (pic)': 'Can Receive Visitors (PIC)',
   'tidak ada departemen': 'No Department',
   'belum ada departemen.': 'No departments yet.',
+  'departemen tidak ditemukan.': 'No matching department found.',
   'belum ada pengguna.': 'No users yet.',
+  'belum ada data pengguna atau pic.': 'No user or PIC data yet.',
+  'pengguna atau pic tidak ditemukan.': 'No matching user or PIC found.',
+  'cari nama atau kode departemen...': 'Search department name or code...',
+  'cari nama, username, email, departemen, role, wa...': 'Search name, username, email, department, role, WA...',
+  'bersihkan pencarian': 'Clear search',
 
   // === WhatsApp & Email Gateway ===
   'status koneksi': 'Connection Status',

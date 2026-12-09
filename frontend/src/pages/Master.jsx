@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus,
+  Search,
   Loader2,
   X,
   Pencil,
@@ -71,6 +72,7 @@ function Departments() {
   const { t } = useI18n();
   const { confirm, alert: customAlert } = useDialog();
   const [rows, setRows] = useState([]);
+  const [search, setSearch] = useState('');
   const [form, setForm] = useState({ name: '', code: '' });
   const [editing, setEditing] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -158,17 +160,56 @@ function Departments() {
     }
   };
 
+  const q = search.trim().toLowerCase();
+  const filteredRows = q
+    ? rows.filter((d) => {
+        const statusStr = d.isActive ? 'aktif active' : 'nonaktif inactive';
+        return (
+          (d.name || '').toLowerCase().includes(q) ||
+          (d.code || '').toLowerCase().includes(q) ||
+          statusStr.includes(q)
+        );
+      })
+    : rows;
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-      <div className="card p-4 sm:p-5 lg:col-span-2 overflow-hidden">
+      <div className="card p-4 sm:p-5 lg:col-span-2 overflow-hidden space-y-3.5">
+        {/* Search Bar Departemen */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="relative flex-1">
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+            <input
+              type="text"
+              className="input pl-9 pr-8 text-xs sm:text-sm py-2"
+              placeholder={t('master.search_dept', 'Cari nama atau kode departemen...')}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+                title="Bersihkan pencarian"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+            {filteredRows.length} / {rows.length} {t('master.col_dept', 'Departemen')}
+          </div>
+        </div>
+
         {/* ================= CARD LIST DEPARTEMEN MOBILE (< md) ================= */}
         <div className="md:hidden space-y-2.5">
-          {rows.length === 0 && (
+          {filteredRows.length === 0 && (
             <div className="text-center py-8 text-xs text-slate-400 dark:text-slate-500">
-              Belum ada departemen.
+              {q ? 'Departemen tidak ditemukan.' : 'Belum ada departemen.'}
             </div>
           )}
-          {rows.map((d) => (
+          {filteredRows.map((d) => (
             <div
               key={d.id}
               className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-2.5"
@@ -267,7 +308,14 @@ function Departments() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-              {rows.map((d) => (
+              {filteredRows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="td text-center py-8 text-xs text-slate-400 dark:text-slate-500">
+                    {q ? 'Departemen tidak ditemukan.' : 'Belum ada departemen.'}
+                  </td>
+                </tr>
+              )}
+              {filteredRows.map((d) => (
                 <tr key={d.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                   <td className="td font-medium text-slate-800 dark:text-slate-200">
                     {editing?.id === d.id ? (
@@ -439,6 +487,7 @@ function Users() {
   const { t } = useI18n();
   const { confirm, alert: customAlert } = useDialog();
   const [rows, setRows] = useState([]);
+  const [search, setSearch] = useState('');
   const [departments, setDepartments] = useState([]);
   const [editing, setEditing] = useState(null);
   const [showImportModal, setShowImportModal] = useState(false);
@@ -482,10 +531,49 @@ function Users() {
     }
   };
 
+  const q = search.trim().toLowerCase();
+  const filteredRows = q
+    ? rows.filter((u) => {
+        const statusStr = u.isActive ? 'aktif active' : 'nonaktif inactive';
+        return (
+          (u.name || '').toLowerCase().includes(q) ||
+          (u.username || '').toLowerCase().includes(q) ||
+          (u.email || '').toLowerCase().includes(q) ||
+          (u.role || '').toLowerCase().includes(q) ||
+          (u.department?.name || '').toLowerCase().includes(q) ||
+          (u.department?.code || '').toLowerCase().includes(q) ||
+          (u.phone || '').toLowerCase().includes(q) ||
+          statusStr.includes(q)
+        );
+      })
+    : rows;
+
   return (
     <div className="space-y-4">
-      {/* Action Toolbar: Unduh Template, Import Excel, dan Tambah Pengguna */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
+      {/* Action Toolbar: Search Bar + Unduh Template, Import Excel, dan Tambah Pengguna */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5">
+        <div className="relative flex-1 lg:max-w-md">
+          <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+          <input
+            type="text"
+            className="input pl-9 pr-8 text-xs sm:text-sm min-h-[44px]"
+            placeholder={t('master.search_user', 'Cari nama, username, email, departemen, role, WA...')}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
+              title="Bersihkan pencarian"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2.5 shrink-0">
         <button
           type="button"
           onClick={async () => {
@@ -536,6 +624,7 @@ function Users() {
         >
           <Plus size={16} /> {t('master.btn_add_user', 'Tambah Pengguna')}
         </button>
+        </div>
       </div>
 
       {error && <div className="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>}
@@ -543,12 +632,12 @@ function Users() {
       <div className="card overflow-hidden">
         {/* ================= CARD LIST PENGGUNA & PIC KHUSUS MOBILE (< md) ================= */}
         <div className="md:hidden p-3 space-y-2.5">
-          {rows.length === 0 && (
+          {filteredRows.length === 0 && (
             <div className="text-center py-8 text-xs text-slate-400 dark:text-slate-500">
-              Belum ada data pengguna atau PIC.
+              {q ? 'Pengguna atau PIC tidak ditemukan.' : 'Belum ada data pengguna atau PIC.'}
             </div>
           )}
-          {rows.map((u) => (
+          {filteredRows.map((u) => (
             <div
               key={u.id}
               className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-2.5"
@@ -638,7 +727,14 @@ function Users() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-              {rows.map((u) => (
+              {filteredRows.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="td text-center py-8 text-xs text-slate-400 dark:text-slate-500">
+                    {q ? 'Pengguna atau PIC tidak ditemukan.' : 'Belum ada data pengguna atau PIC.'}
+                  </td>
+                </tr>
+              )}
+              {filteredRows.map((u) => (
                 <tr key={u.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
                   <td className="td font-medium text-slate-800 dark:text-slate-200">{u.name}</td>
                   <td className="td">
