@@ -63,14 +63,94 @@ function measureSharpness(sourceCanvas) {
 }
 
 /**
- * Pra-proses gambar khusus KTP Indonesia untuk OCR:
- * 1. Grayscale dominan kanal Biru (0.12*R + 0.23*G + 0.65*B) agar motif gelombang
- *    cyan/biru e-KTP memudar sementara tinta NIK hitam tetap pekat.
- * 2. Local Adaptive Thresholding berbasis Integral Image (soft Bradley-Roth)
- *    sehingga latar gelap (jari/meja/laptop), bayangan, maupun silau plastik KTP
- *    tidak mengganggu kontras teks — menghasilkan teks hitam tajam di latar putih bersih.
+ * Pra-proses 1 (Clean Blue-Channel Grayscale + Center-Weighted Contrast Stretch):
+ * - Menggunakan kanal Biru dominan agar motif biru/cyan e-KTP memudar.
+ * - Histogram p3..p97 dihitung dari area tengah (15%..85%) agar latar gelap jari/laptop
+ *   di tepi foto tidak merusak kontras tinta NIK.
  */
-function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 1100) {
+function buildBlueGrayOcrDataUrl(sourceCanvas, targetWidth = 1100) {
+  const sw = sourceCanvas.width;
+  const sh = sourceCanvas.height;
+  if (sw < 20 || sh < 20) return null;
+
+  const scale = targetWidth / sw;
+  const dw = Math.min(1400, Math.max(Math.min(sw, targetWidth), Math.round(sw * Math.min(2.0, Math.max(0.7, scale)))));
+  const dh = Math.round((sh / sw) * dw);
+
+  const c = document.createElement('canvas');
+  c.width = dw;
+  c.height = dh;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sourceCanvas, 0, 0, sw, sh, 0, 0, dw, dh);
+
+  const imgData = ctx.getImageData(0, 0, dw, dh);
+  const d = imgData.data;
+  const len = dw * dh;
+  const gray = new Uint8Array(len);
+  const hist = new Uint32Array(256);
+
+  const xMin = Math.floor(dw * 0.15);
+  const xMax = Math.ceil(dw * 0.85);
+  const yMin = Math.floor(dh * 0.12);
+  const yMax = Math.ceil(dh * 0.85);
+  let centerCount = 0;
+
+  for (let y = 0; y < dh; y++) {
+    for (let x = 0; x < dw; x++) {
+      const p = y * dw + x;
+      const o = p * 4;
+      const val = Math.min(255, Math.round(0.12 * d[o] + 0.23 * d[o + 1] + 0.65 * d[o + 2]));
+      gray[p] = val;
+      if (x >= xMin && x < xMax && y >= yMin && y < yMax) {
+        hist[val]++;
+        centerCount++;
+      }
+    }
+  }
+
+  const lowCut = Math.floor(centerCount * 0.03);
+  const highCut = Math.floor(centerCount * 0.96);
+  let acc = 0;
+  let minVal = 0;
+  let maxVal = 255;
+  for (let i = 0; i < 256; i++) {
+    acc += hist[i];
+    if (acc >= lowCut) {
+      minVal = i;
+      break;
+    }
+  }
+  acc = 0;
+  for (let i = 0; i < 256; i++) {
+    acc += hist[i];
+    if (acc >= highCut) {
+      maxVal = i;
+      break;
+    }
+  }
+  const range = Math.max(30, maxVal - minVal);
+  for (let p = 0; p < len; p++) {
+    const norm = ((gray[p] - minVal) * 255) / range;
+    const v = norm < 0 ? 0 : norm > 255 ? 255 : Math.round(norm);
+    const o = p * 4;
+    d[o] = v;
+    d[o + 1] = v;
+    d[o + 2] = v;
+    d[o + 3] = 255;
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+  return c.toDataURL('image/jpeg', 0.84);
+}
+
+/**
+ * Pra-proses 2 (Adaptive Thresholding Lokal berbasis Integral Image):
+ * - Ambang batas (diff 20..50) membersihkan gelombang biru, goresan plastik, dan grain kamera HP
+ *   menjadi putih bersih (#FFF) sambil mempertahankan tinta NIK tetap hitam pekat (#000).
+ */
+function buildAdaptiveOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 1050) {
   const sx = cropRect ? Math.max(0, Math.round(cropRect.x)) : 0;
   const sy = cropRect ? Math.max(0, Math.round(cropRect.y)) : 0;
   const sw = cropRect ? Math.min(sourceCanvas.width - sx, Math.round(cropRect.w)) : sourceCanvas.width;
@@ -79,7 +159,7 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 11
   if (sw < 20 || sh < 20) return null;
 
   const scale = targetWidth / sw;
-  const dw = Math.min(1600, Math.max(Math.min(sw, targetWidth), Math.round(sw * Math.min(2.2, Math.max(0.7, scale)))));
+  const dw = Math.min(1400, Math.max(Math.min(sw, targetWidth), Math.round(sw * Math.min(2.2, Math.max(0.7, scale)))));
   const dh = Math.round((sh / sw) * dw);
 
   const c = document.createElement('canvas');
@@ -95,12 +175,10 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 11
   const len = dw * dh;
   const gray = new Uint8Array(len);
 
-  // 1. Blue-dominant grayscale (menghilangkan pola biru/cyan e-KTP)
   for (let i = 0, p = 0; i < d.length; i += 4, p++) {
     gray[p] = Math.min(255, Math.round(0.12 * d[i] + 0.23 * d[i + 1] + 0.65 * d[i + 2]));
   }
 
-  // 2. Integral Image (Summed-Area Table) untuk rata-rata lokal O(1)
   const stride = dw + 1;
   const integral = new Float64Array(stride * (dh + 1));
   for (let y = 0; y < dh; y++) {
@@ -114,8 +192,7 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 11
     }
   }
 
-  // 3. Soft Adaptive Thresholding (teks gelap jadi hitam pekat, latar jadi putih bersih, tepi tetap halus)
-  const r = Math.max(12, Math.min(36, Math.round(dw / 40)));
+  const r = Math.max(14, Math.min(36, Math.round(dw / 36)));
   for (let y = 0; y < dh; y++) {
     const y1 = Math.max(0, y - r);
     const y2 = Math.min(dh - 1, y + r);
@@ -134,12 +211,12 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 11
       const p = y * dw + x;
       const diff = localMean - gray[p];
       let v;
-      if (diff <= 6) {
+      if (diff <= 18) {
         v = 255;
-      } else if (diff >= 30) {
+      } else if (diff >= 48) {
         v = 0;
       } else {
-        v = Math.round(255 - ((diff - 6) / 24) * 255);
+        v = Math.round(255 - ((diff - 18) / 30) * 255);
       }
       const o = p * 4;
       d[o] = v;
@@ -150,23 +227,23 @@ function buildEnhancedOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 11
   }
 
   ctx.putImageData(imgData, 0, 0);
-  // JPEG 0.82 menjaga payload OCR tetap ringan (<100KB) sehingga selalu lolos limit proxy 1MB
   return c.toDataURL('image/jpeg', 0.82);
 }
 
 /**
  * Siapkan gambar warna bersih (untuk disimpan) + paket gambar ringan khusus OCR
- * (total payload < 300KB agar cepat dan aman di balik reverse proxy).
+ * (total payload < 280KB agar cepat dan aman di balik reverse proxy).
  */
-function preparePhotoBundle(sourceCanvas, maxDim = 1280) {
-  let w = sourceCanvas.width;
-  let h = sourceCanvas.height;
+function preparePhotoBundle(sourceDrawable, srcW, srcH, maxDim = 1280) {
+  let w = srcW || sourceDrawable.width;
+  let h = srcH || sourceDrawable.height;
   if (w > maxDim || h > maxDim) {
     const ratio = Math.min(maxDim / w, maxDim / h);
     w = Math.round(w * ratio);
     h = Math.round(h * ratio);
   }
 
+  // Gambar langsung ke ukuran target (menghindari alokasi canvas 12MP-48MP yang gagal di iOS Safari)
   const cleanCanvas = document.createElement('canvas');
   cleanCanvas.width = w;
   cleanCanvas.height = h;
@@ -175,13 +252,13 @@ function preparePhotoBundle(sourceCanvas, maxDim = 1280) {
   ctx.fillRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sourceCanvas, 0, 0, w, h);
+  ctx.drawImage(sourceDrawable, 0, 0, w, h);
 
   const sharpness = measureSharpness(cleanCanvas);
   const displayDataUrl = cleanCanvas.toDataURL('image/jpeg', 0.85);
 
-  // Versi warna ringkas (maks 1024px) khusus untuk Pass 1 OCR agar payload hemat
-  const ocrBaseW = Math.min(1024, w);
+  // Versi warna ringkas (maks 1000px) untuk fallback OCR
+  const ocrBaseW = Math.min(1000, w);
   const ocrBaseH = Math.round((h / w) * ocrBaseW);
   const ocrBaseCanvas = document.createElement('canvas');
   ocrBaseCanvas.width = ocrBaseW;
@@ -192,39 +269,40 @@ function preparePhotoBundle(sourceCanvas, maxDim = 1280) {
   bCtx.drawImage(cleanCanvas, 0, 0, ocrBaseW, ocrBaseH);
   const ocrBaseImage = ocrBaseCanvas.toDataURL('image/jpeg', 0.82);
 
-  const ocrImage = buildEnhancedOcrDataUrl(cleanCanvas, null, 1100);
+  // Pass 1: Blue-channel clean grayscale (center-weighted contrast)
+  const ocrImage = buildBlueGrayOcrDataUrl(cleanCanvas, 1100);
 
-  // Potongan khusus pita baris NIK (8%..52% tinggi, 2%..96% lebar) — mencakup KTP crop rapat maupun dipegang tangan
-  let nikStripImage = null;
-  if (w > h * 1.1) {
-    nikStripImage = buildEnhancedOcrDataUrl(
-      cleanCanvas,
-      { x: w * 0.02, y: h * 0.08, w: w * 0.94, h: h * 0.44 },
-      1000
-    );
-  }
+  // Pass 2 & 3: Adaptive threshold khusus area atas KTP (termasuk foto portrait maupun handheld)
+  const stripRect =
+    w >= h
+      ? { x: w * 0.02, y: h * 0.06, w: w * 0.96, h: h * 0.56 }
+      : { x: w * 0.02, y: h * 0.1, w: w * 0.96, h: h * 0.65 };
+  const nikStripImage = buildAdaptiveOcrDataUrl(cleanCanvas, stripRect, 1050);
 
   return { displayDataUrl, ocrBaseImage, ocrImage, nikStripImage, sharpness };
 }
 
 function loadImageFileToBundle(file) {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = img.naturalWidth || img.width;
-        canvas.height = img.naturalHeight || img.height;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        resolve(preparePhotoBundle(canvas));
-      };
-      img.src = e.target.result;
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = (err) => {
+      URL.revokeObjectURL(objectUrl);
+      reject(err);
     };
-    reader.readAsDataURL(file);
+    img.onload = () => {
+      try {
+        const natW = img.naturalWidth || img.width;
+        const natH = img.naturalHeight || img.height;
+        const bundle = preparePhotoBundle(img, natW, natH, 1280);
+        URL.revokeObjectURL(objectUrl);
+        resolve(bundle);
+      } catch (err) {
+        URL.revokeObjectURL(objectUrl);
+        reject(err);
+      }
+    };
+    img.src = objectUrl;
   });
 }
 

@@ -102,11 +102,11 @@ export function parseIdentityNumber(text) {
     if (digits.length === 16) {
       const sc = scoreNikCandidate(digits);
       if (sc > 0) candidates.push({ number: digits, type: 'KTP', score: sc + bonus });
-    } else if (digits.length > 16 && digits.length <= 20) {
+    } else if (digits.length > 16 && digits.length <= 24) {
       for (let start = 0; start <= digits.length - 16; start++) {
         const sub = digits.slice(start, start + 16);
         const sc = scoreNikCandidate(sub);
-        if (sc > 0) candidates.push({ number: sub, type: 'KTP', score: sc + bonus - 5 });
+        if (sc > 0) candidates.push({ number: sub, type: 'KTP', score: sc + bonus - 3 });
       }
     }
   };
@@ -126,10 +126,12 @@ export function parseIdentityNumber(text) {
     }
   }
 
-  // 2. Cari urutan 16 digit di seluruh teks (mengizinkan spasi, strip, titik, atau tanda baca OCR)
-  const globalRe = new RegExp(`(${DIGIT_LIKE_CHAR}(?:[\\s\\-.,:;'_]{0,2}${DIGIT_LIKE_CHAR}){15,19})`, 'g');
-  for (const match of text.matchAll(globalRe)) {
-    pushNikCandidates(match[1], 0);
+  // 2. Cari urutan 16 digit per baris (hanya spasi horizontal, jangan menggabungkan antar baris!)
+  const globalRe = new RegExp(`(${DIGIT_LIKE_CHAR}(?:[ \\t\\-.,:;'_]{0,2}${DIGIT_LIKE_CHAR}){15,19})`, 'g');
+  for (const line of lines) {
+    for (const match of line.matchAll(globalRe)) {
+      pushNikCandidates(match[1], 0);
+    }
   }
 
   // 3. Fallback per baris: jika satu baris memiliki >= 14 digit tersebar (mis. spasi lebar antar blok angka)
@@ -179,10 +181,11 @@ function toBuffer(imageData) {
   return imageData;
 }
 
-async function runRecognize(worker, buf, psm = '3') {
+async function runRecognize(worker, buf, psm = '3', whitelist = '') {
   try {
     await worker.setParameters({
-      tessedit_pageseg_mode: psm
+      tessedit_pageseg_mode: psm,
+      tessedit_char_whitelist: whitelist
     });
   } catch {
     // ignore if parameter unsupported
@@ -196,8 +199,11 @@ async function runRecognize(worker, buf, psm = '3') {
 
 /**
  * Proses pembacaan OCR multi-pass yang diserialisasi agar aman terhadap request paralel.
- * Menggunakan PSM 3 (auto page segmentation) untuk gambar penuh KTP agar foto & multi-kolom
- * tidak mengganggu deteksi baris NIK, serta PSM 6 untuk potongan khusus area NIK.
+ * Menggabungkan:
+ * - Pass 1: Enhanced blue-channel grayscale (PSM 3) — deteksi KTP/SIM/Paspor
+ * - Pass 2: Potongan adaptive-thresholded area NIK (PSM 6) — bebas gelombang biru & latar gelap
+ * - Pass 3: Digits-only whitelist ('0123456789') pada area NIK (PSM 6) — khusus font OCR-A e-KTP
+ * - Pass 4: Fallback sparse text (PSM 11) + digits-only pada gambar asli / enhanced
  */
 export async function recognizeIdentityImage(imageData, options = {}) {
   const task = async () => {
@@ -220,27 +226,13 @@ export async function recognizeIdentityImage(imageData, options = {}) {
         }
       };
 
-      // Pass 1: Gambar asli bersih (PSM 3 — segmentasi otomatis penuh)
-      if (origBuf) {
-        const rOrig = await runRecognize(worker, origBuf, '3');
-        consider(parseIdentityNumber(rOrig.text), rOrig.text);
-        if (best?.type === 'KTP' && best.score >= 115) {
-          console.log(`[OCR] Pass 1 (orig) OK: ${best.number} (${Date.now() - t0}ms)`);
-          return {
-            success: true,
-            nik: best.number,
-            idType: best.type,
-            rawText: rawTextSample.slice(0, 500)
-          };
-        }
-      }
-
-      // Pass 2: Gambar hasil pra-proses kontras tinggi (blue-channel KTP wave removal, PSM 3)
-      if (enhancedBuf) {
-        const rEnh = await runRecognize(worker, enhancedBuf, '3');
-        consider(parseIdentityNumber(rEnh.text), rEnh.text);
+      // Pass 1: Enhanced blue-channel (atau gambar asli jika enhanced tidak dikirim), PSM 3
+      const primaryBuf = enhancedBuf || origBuf;
+      if (primaryBuf) {
+        const r1 = await runRecognize(worker, primaryBuf, '3', '');
+        consider(parseIdentityNumber(r1.text), r1.text);
         if (best?.type === 'KTP' && best.score >= 100) {
-          console.log(`[OCR] Pass 2 (enhanced) OK: ${best.number} (${Date.now() - t0}ms)`);
+          console.log(`[OCR] Pass 1 OK: ${best.number} (score=${best.score}, ${Date.now() - t0}ms)`);
           return {
             success: true,
             nik: best.number,
@@ -250,12 +242,12 @@ export async function recognizeIdentityImage(imageData, options = {}) {
         }
       }
 
-      // Pass 3: Potongan khusus pita baris NIK (PSM 6)
+      // Pass 2: Potongan khusus area NIK (adaptive threshold), PSM 6
       if (stripBuf) {
-        const rStrip = await runRecognize(worker, stripBuf, '6');
-        consider(parseIdentityNumber(rStrip.text), rStrip.text);
+        const r2 = await runRecognize(worker, stripBuf, '6', '');
+        consider(parseIdentityNumber(r2.text), r2.text);
         if (best?.type === 'KTP' && best.score >= 95) {
-          console.log(`[OCR] Pass 3 (strip) OK: ${best.number} (${Date.now() - t0}ms)`);
+          console.log(`[OCR] Pass 2 (strip) OK: ${best.number} (score=${best.score}, ${Date.now() - t0}ms)`);
           return {
             success: true,
             nik: best.number,
@@ -265,14 +257,38 @@ export async function recognizeIdentityImage(imageData, options = {}) {
         }
       }
 
-      // Pass 4: Fallback PSM 11 (sparse text — efektif untuk kartu KTP dipegang tangan / latar ramai / sedikit miring)
-      if (!best || (best.type === 'KTP' && best.score < 70)) {
-        const fallbackBuf = enhancedBuf || origBuf;
-        if (fallbackBuf) {
-          const rSparse = await runRecognize(worker, fallbackBuf, '11');
-          consider(parseIdentityNumber(rSparse.text), rSparse.text);
+      // Pass 3: Mode khusus angka (digits-only whitelist) pada strip NIK / enhanced — sangat ampuh untuk font OCR-A e-KTP
+      const digitTargetBuf = stripBuf || enhancedBuf || origBuf;
+      if (digitTargetBuf && (!best || best.type !== 'KTP' || best.score < 95)) {
+        const r3 = await runRecognize(worker, digitTargetBuf, '6', '0123456789');
+        consider(parseIdentityNumber(r3.text), r3.text);
+        if (best?.type === 'KTP' && best.score >= 95) {
+          console.log(`[OCR] Pass 3 (digits) OK: ${best.number} (score=${best.score}, ${Date.now() - t0}ms)`);
+          return {
+            success: true,
+            nik: best.number,
+            idType: best.type,
+            rawText: rawTextSample.slice(0, 500)
+          };
         }
       }
+
+      // Pass 4: Fallback gambar asli bersih (PSM 3 tanpa whitelist, lalu PSM 11 digits-only)
+      if (origBuf && origBuf !== primaryBuf && (!best || (best.type === 'KTP' && best.score < 85))) {
+        const r4 = await runRecognize(worker, origBuf, '3', '');
+        consider(parseIdentityNumber(r4.text), r4.text);
+      }
+
+      if (!best || (best.type === 'KTP' && best.score < 70)) {
+        const sparseBuf = origBuf || enhancedBuf;
+        if (sparseBuf) {
+          const r5 = await runRecognize(worker, sparseBuf, '11', '0123456789');
+          consider(parseIdentityNumber(r5.text), r5.text);
+        }
+      }
+
+      // Reset whitelist agar state worker selalu bersih
+      await worker.setParameters({ tessedit_char_whitelist: '' }).catch(() => {});
 
       console.log(
         `[OCR] Selesai (${Date.now() - t0}ms): ${best ? `${best.type} ${best.number} (score=${best.score})` : 'tidak terbaca'}`
