@@ -300,7 +300,10 @@ async function notifyCheckIn(visit, req) {
           purpose: visit.purpose,
           passUrl: outUrl,
           guestNames: visit.guestNames,
-          badge: visit.badgeNumber
+          badge: visit.badgeNumber,
+          requiresInduction: !!visit.requiresInduction,
+          inductionStatus: visit.inductionStatus,
+          workDescription: visit.workDescription
         }),
         imageBuffer: outQrBuf
       });
@@ -315,7 +318,10 @@ async function notifyCheckIn(visit, req) {
         passUrl: outUrl,
         guestNames: visit.guestNames,
         badge: visit.badgeNumber,
-        qrBuffer: outQrBuf
+        qrBuffer: outQrBuf,
+        requiresInduction: !!visit.requiresInduction,
+        inductionStatus: visit.inductionStatus,
+        workDescription: visit.workDescription
       });
       notifyEmail({
         visitId: visit.id,
@@ -340,7 +346,10 @@ async function notifyCheckIn(visit, req) {
         visitNumber: visit.visitNumber,
         checkInAt: visit.checkInAt,
         badge: visit.badgeNumber,
-        guestNames: visit.guestNames
+        guestNames: visit.guestNames,
+        requiresInduction: !!visit.requiresInduction,
+        inductionStatus: visit.inductionStatus,
+        workDescription: visit.workDescription
       })
     });
   }
@@ -355,7 +364,10 @@ async function notifyCheckIn(visit, req) {
       visitNumber: visit.visitNumber,
       checkInAt: visit.checkInAt,
       badge: visit.badgeNumber,
-      guestNames: visit.guestNames
+      guestNames: visit.guestNames,
+      requiresInduction: !!visit.requiresInduction,
+      inductionStatus: visit.inductionStatus,
+      workDescription: visit.workDescription
     });
     notifyEmail({
       visitId: visit.id,
@@ -1021,7 +1033,9 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         department: dept.name,
         purpose: visit.purpose,
         passUrl: url,
-        guestNames: visit.guestNames
+        guestNames: visit.guestNames,
+        requiresInduction: !!visit.requiresInduction,
+        workDescription: visit.workDescription
       }),
       imageBuffer: walkInQrBuf
     });
@@ -1035,7 +1049,9 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         purpose: visit.purpose,
         passUrl: url,
         guestNames: visit.guestNames,
-        qrBuffer: walkInQrBuf
+        qrBuffer: walkInQrBuf,
+        requiresInduction: !!visit.requiresInduction,
+        workDescription: visit.workDescription
       });
       notifyEmail({
         visitId: visit.id,
@@ -1481,7 +1497,9 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         date: when,
         time: visit.expectedTime,
         passUrl: url,
-        guestNames: visit.guestNames
+        guestNames: visit.guestNames,
+        requiresInduction: !!visit.requiresInduction,
+        workDescription: visit.workDescription
       }),
       imageBuffer: preRegQrBuf
     });
@@ -1498,7 +1516,9 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         time: visit.expectedTime,
         passUrl: url,
         guestNames: visit.guestNames,
-        qrBuffer: preRegQrBuf
+        qrBuffer: preRegQrBuf,
+        requiresInduction: !!visit.requiresInduction,
+        workDescription: visit.workDescription
       });
       notifyEmail({
         visitId: visit.id,

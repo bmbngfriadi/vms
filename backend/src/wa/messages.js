@@ -59,8 +59,11 @@ export function formatBadgeList(guestNames, fallbackBadge = '') {
 /**
  * 1. Tamu walk-in: barcode awal (check-in) untuk ditunjukkan ke security.
  */
-export function guestWalkInPass({ name, company, visitNumber, department, purpose, guestNames }) {
+export function guestWalkInPass({ name, company, visitNumber, department, purpose, guestNames, requiresInduction, workDescription }) {
   const guestField = formatGuestFieldWA(guestNames, name);
+  const inductionNotice = requiresInduction
+    ? `\n\n⛔ *PERINGATAN K3 — WAJIB SAFETY INDUCTION:*\nKarena kunjungan Anda mencakup *Pekerjaan Lapangan / Area Pabrik*${workDescription ? ` (${workDescription})` : ''}, Anda *WAJIB mengikuti Safety Induction oleh Tim SHE* terlebih dahulu.\n*Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.*`
+    : '';
   return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
@@ -80,7 +83,7 @@ ${guestField}
 📌 *PANDUAN POS SECURITY:*
 1. Tunjukkan *gambar QR Code terlampir* kepada petugas Security di POS 1.
 2. Petugas akan memindai QR Code dan menyerahkan *Badge Tamu*.
-3. Wajib mematuhi standar Keselamatan & Kesehatan Kerja (K3) selama berada di kawasan pabrik.
+3. Wajib mematuhi standar Keselamatan & Kesehatan Kerja (K3) selama berada di kawasan pabrik.${inductionNotice}
 
 ⚠️ _QR Code ini bersifat unik dan hanya berlaku untuk 1 kali validasi masuk._
 ${DIVIDER}
@@ -90,8 +93,11 @@ ${FOOTER}`;
 /**
  * 2. Tamu pre-registered: barcode dikirim saat PIC membuat janji temu.
  */
-export function guestPreRegisteredPass({ name, company, visitNumber, department, picName, purpose, date, time, guestNames }) {
+export function guestPreRegisteredPass({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, requiresInduction, workDescription }) {
   const guestField = formatGuestFieldWA(guestNames, name);
+  const inductionNotice = requiresInduction
+    ? `\n\n⛔ *PERINGATAN K3 — WAJIB SAFETY INDUCTION:*\nKarena jadwal Anda mencakup *Pekerjaan Lapangan / Area Pabrik*${workDescription ? ` (${workDescription})` : ''}, Anda *WAJIB mengikuti Safety Induction oleh Tim SHE* terlebih dahulu setelah tiba di lokasi.\n*Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.*`
+    : '';
   return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
@@ -114,7 +120,7 @@ ${guestField}
 📌 *PETUNJUK KEDATANGAN:*
 1. Tunjukkan *gambar QR Code terlampir* kepada petugas Security saat tiba di gerbang pabrik.
 2. Harap hadir tepat waktu sesuai perkiraan jadwal kunjungan.
-3. Gunakan pakaian kerja rapi, sepatu tertutup, dan patuhi standar K3 pabrik.
+3. Gunakan pakaian kerja rapi, sepatu tertutup, dan patuhi standar K3 pabrik.${inductionNotice}
 
 ${DIVIDER}
 ${FOOTER}`;
@@ -123,8 +129,12 @@ ${FOOTER}`;
 /**
  * 3. Tamu sudah check-in: barcode baru untuk check-out.
  */
-export function guestCheckOutPass({ name, visitNumber, checkInAt, purpose, guestNames, badge }) {
+export function guestCheckOutPass({ name, visitNumber, checkInAt, purpose, guestNames, badge, requiresInduction, inductionStatus, workDescription }) {
   const guestField = formatGuestFieldWA(guestNames, name, badge);
+  const needsInduction = requiresInduction && inductionStatus !== 'COMPLETED';
+  const inductionNotice = needsInduction
+    ? `\n\n⛔ *PERINGATAN K3 — DILARANG MULAI BEKERJA SEBELUM INDUCTION:*\nKunjungan Anda terdaftar untuk *Pekerjaan Lapangan / Area Pabrik*${workDescription ? ` (${workDescription})` : ''}.\n• Anda *WAJIB menerima Safety Induction K3 oleh Tim SHE* terlebih dahulu.\n• *Jika belum di-induction oleh Tim SHE, Anda DILARANG untuk memulai pekerjaan.*\n• Notifikasi izin mulai bekerja akan dikirim otomatis setelah Tim SHE menyelesaikan induction Anda.`
+    : '';
   return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
@@ -132,7 +142,7 @@ ${DIVIDER}
 ${DIVIDER}
 
 Halo, *${name}*!
-Kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di area pabrik Semen Merah Putih.
+Kedatangan Anda telah berhasil divalidasi oleh petugas Security. ${needsInduction ? 'Mohon segera mengikuti Safety Induction K3 bersama Tim SHE sebelum memulai pekerjaan.' : 'Selamat beraktivitas di area pabrik Semen Merah Putih.'}
 
 📋 *STATUS KUNJUNGAN:*
 • Status: 🟢 *Di Dalam Pabrik (Check-In)*
@@ -140,7 +150,7 @@ Kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat berakti
 ${guestField}
 • Waktu Masuk: *${fmtTime(checkInAt)} WIB*
 • Keperluan: ${purpose || '-'}
-• Lokasi: Kawasan Pabrik Plant Batam
+• Lokasi: Kawasan Pabrik Plant Batam${needsInduction ? '\n• Status K3: 🔴 *Belum Induction (Dilarang Mulai Bekerja)*' : ''}${inductionNotice}
 
 ⚠️ *PANDUAN KELUAR (CHECK-OUT):*
 1. *Simpan gambar QR Code terlampir ini dengan baik.*
@@ -186,8 +196,12 @@ ${FOOTER}`;
 /**
  * 5. PIC: tamunya sudah masuk.
  */
-export function picGuestArrived({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames }) {
+export function picGuestArrived({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames, requiresInduction, inductionStatus, workDescription }) {
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
+  const needsInduction = requiresInduction && inductionStatus !== 'COMPLETED';
+  const inductionNotice = needsInduction
+    ? `\n\n⛔ *PERHATIAN K3 — WAJIB SAFETY INDUCTION:*\nTamu ini bertujuan melakukan *Pekerjaan Lapangan / Area Pabrik*${workDescription ? ` (${workDescription})` : ''}.\n• Tamu *WAJIB menerima Safety Induction oleh Tim SHE* terlebih dahulu.\n• *Tamu DILARANG mulai bekerja sebelum di-induction oleh Tim SHE.*\n• Anda akan menerima notifikasi lanjutan setelah Tim SHE menandai induction selesai.`
+    : '';
   return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
 ${DIVIDER}
@@ -205,10 +219,10 @@ ${guestField}
 • Departemen: ${department}
 • PIC Dituju: *${picName}*
 • Keperluan: ${purpose || '-'}
-• Waktu Masuk: *${fmtTime(checkInAt)} WIB*
+• Waktu Masuk: *${fmtTime(checkInAt)} WIB*${needsInduction ? '\n• Status K3: 🔴 *Belum Induction (Belum Diizinkan Bekerja)*' : ''}${inductionNotice}
 
 📢 *Tindakan Anda:*
-Mohon segera menemui atau berkoordinasi dengan tamu Anda di area lobi resepsionis.
+${needsInduction ? 'Mohon arahkan/dampingi tamu untuk menyelesaikan Safety Induction bersama Tim SHE sebelum pekerjaan dimulai.' : 'Mohon segera menemui atau berkoordinasi dengan tamu Anda di area lobi resepsionis.'}
 
 ${DIVIDER}
 ${FOOTER}`;
@@ -403,6 +417,95 @@ ${guestField}
 • Status: 🔴 *Telah Meninggalkan Pabrik*
 
 Data headcount lapangan telah diperbarui secara otomatis di sistem VMS.
+
+${DIVIDER}
+${FOOTER}`;
+}
+
+/**
+ * 11. Tamu / Penanggung Jawab Pekerja: Safety Induction K3 Selesai — Diizinkan Mulai Bekerja.
+ */
+export function guestInductionCompleted({
+  name,
+  visitNumber,
+  company,
+  department,
+  picName,
+  workDescription,
+  inductionAt,
+  sheOfficerName,
+  inductionNotes,
+  guestNames,
+  badge
+}) {
+  const guestField = formatGuestFieldWA(guestNames, name, badge);
+  return `🏭 *Semen Merah Putih*
+📍 *Plant Batam — K3 / Safety Health & Environment (SHE)*
+${DIVIDER}
+✅ *SAFETY INDUCTION SELESAI — DIIZINKAN BEKERJA*
+${DIVIDER}
+
+Halo, *${name}*!
+Anda telah menyelesaikan *Safety Induction K3* oleh Tim SHE *Semen Merah Putih - Plant Batam*.
+Dengan ini Anda *SUDAH DIIZINKAN untuk mulai melakukan pekerjaan* di area lapangan/pabrik.
+
+📋 *DETAIL INDUCTION & PEKERJAAN:*
+• Status K3: 🟢 *Sudah di-Induction (Diizinkan Mulai Bekerja)*
+• No. Kunjungan: *${visitNumber}*
+${guestField}
+• Instansi / Perusahaan: ${company || 'Pribadi / Perorangan'}
+• Departemen Tujuan: ${department || '-'}
+• PIC / Penanggung Jawab: *${picName || '-'}*
+• Rencana Pekerjaan: *${workDescription || 'Pekerjaan di Area Pabrik / Lapangan'}*
+• Petugas Induction (Tim SHE): *${sheOfficerName || 'Tim SHE'}*
+• Waktu Selesai Induction: *${fmtDate(inductionAt)}, ${fmtTime(inductionAt)} WIB*${inductionNotes ? `\n• Catatan SHE: ${inductionNotes}` : ''}
+
+⚠️ *Pengingat K3:*
+Selalu gunakan APD lengkap sesuai standar, patuhi rambu keselamatan, dan utamakan keselamatan kerja selama berada di area pabrik.
+
+${DIVIDER}
+${FOOTER}`;
+}
+
+/**
+ * 12. PIC / Penanggung Jawab: Tamu Pekerja Sudah di-Induction oleh Tim SHE — Diizinkan Mulai Bekerja.
+ */
+export function picInductionCompleted({
+  picName,
+  guestName,
+  visitNumber,
+  company,
+  department,
+  workDescription,
+  inductionAt,
+  sheOfficerName,
+  inductionNotes,
+  guestNames,
+  badge
+}) {
+  const guestField = formatGuestFieldWA(guestNames, guestName, badge);
+  return `🏭 *Semen Merah Putih*
+📍 *Plant Batam — K3 / Safety Health & Environment (SHE)*
+${DIVIDER}
+✅ *NOTIFIKASI K3: TAMU SUDAH DI-INDUCTION & BOLEH BEKERJA*
+${DIVIDER}
+
+Halo, *${picName || 'PIC'}*!
+Tamu / pekerja di bawah tanggung jawab Anda telah menyelesaikan *Safety Induction K3* oleh Tim SHE dan *SUDAH DIIZINKAN untuk mulai melakukan pekerjaan* di area lapangan/pabrik:
+
+📋 *DETAIL INDUCTION & PEKERJAAN:*
+• Status K3: 🟢 *Sudah di-Induction (Diizinkan Mulai Bekerja)*
+• No. Kunjungan: *${visitNumber}*
+${guestField}
+• Instansi / Perusahaan: ${company || 'Pribadi / Perorangan'}
+• Departemen: ${department || '-'}
+• PIC / Penanggung Jawab: *${picName || '-'}*
+• Rencana Pekerjaan: *${workDescription || 'Pekerjaan di Area Pabrik / Lapangan'}*
+• Petugas Induction (Tim SHE): *${sheOfficerName || 'Tim SHE'}*
+• Waktu Selesai Induction: *${fmtDate(inductionAt)}, ${fmtTime(inductionAt)} WIB*${inductionNotes ? `\n• Catatan SHE: ${inductionNotes}` : ''}
+
+📢 *Informasi:*
+Pekerjaan sudah dapat dimulai dengan tetap mematuhi standar K3 dan penggunaan APD lengkap di area kerja.
 
 ${DIVIDER}
 ${FOOTER}`;

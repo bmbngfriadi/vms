@@ -466,10 +466,10 @@ export default function Pass() {
                       <CheckCircle2 size={18} className="shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
                       <div className="text-[11.5px] leading-tight">
                         <div className="font-bold text-emerald-900 dark:text-emerald-100">
-                          Sudah Melakukan Safety Induction SHE
+                          Sudah Safety Induction SHE — Diizinkan Mulai Bekerja
                         </div>
                         <div className="mt-1 text-emerald-800 dark:text-emerald-200 leading-relaxed">
-                          Tamu telah diverifikasi dan menyelesaikan Safety Induction K3 bersama Tim SHE.
+                          Tamu telah menyelesaikan Safety Induction K3 bersama Tim SHE{data.inductionByName ? ` (${data.inductionByName})` : ''} dan sudah diizinkan untuk mulai bekerja.
                         </div>
                         {data.workDescription && (
                           <div className="mt-1.5 pt-1.5 border-t border-emerald-200 dark:border-emerald-800/60 font-medium text-[11px] text-emerald-900 dark:text-emerald-200 italic">
@@ -479,14 +479,14 @@ export default function Pass() {
                       </div>
                     </div>
                   ) : (
-                    <div className="col-span-2 p-3 rounded-xl border border-amber-200 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 flex items-start gap-2.5">
-                      <ShieldAlert size={18} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                    <div className="col-span-2 p-3 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 text-red-900 dark:text-red-200 flex items-start gap-2.5">
+                      <ShieldAlert size={18} className="shrink-0 mt-0.5 text-red-600 dark:text-red-400" />
                       <div className="text-[11.5px] leading-tight">
-                        <div className="font-bold text-amber-900 dark:text-amber-100">
-                          Perlu Safety Induction Tim SHE
+                        <div className="font-bold text-red-900 dark:text-red-100">
+                          Wajib Safety Induction Tim SHE — Dilarang Mulai Bekerja
                         </div>
-                        <div className="mt-1 text-amber-800 dark:text-amber-200 leading-relaxed">
-                          Tamu memiliki agenda pekerjaan di area operasional pabrik. Silakan ikuti Safety Induction bersama Tim K3 / SHE sebelum memulai pekerjaan.
+                        <div className="mt-1 text-red-800 dark:text-red-200 leading-relaxed">
+                          Tamu wajib menerima Safety Induction K3 oleh Tim SHE terlebih dahulu. Selama belum di-induction, tamu dilarang untuk mulai bekerja.
                         </div>
                         {data.workDescription && (
                           <div className="mt-1.5 pt-1.5 border-t border-amber-300/40 dark:border-amber-800/40 font-medium text-[11px] text-amber-900 dark:text-amber-200 italic">

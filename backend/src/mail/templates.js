@@ -140,9 +140,15 @@ function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = 
 </html>`;
 }
 
-export function guestWalkInPassEmail({ name, company, visitNumber, department, purpose, guestNames, passUrl, qrBuffer }) {
+export function guestWalkInPassEmail({ name, company, visitNumber, department, purpose, guestNames, passUrl, qrBuffer, requiresInduction, workDescription }) {
   const subject = `[VMS] Pendaftaran Kunjungan Walk-In — ${visitNumber}`;
-  const text = `Halo ${name}, pendaftaran kunjungan Anda (${visitNumber}) di Semen Merah Putih - Plant Batam telah berhasil. Departemen: ${department}. Keperluan: ${purpose || '-'}. Tunjukkan QR Code terlampir kepada petugas Security di POS 1.`;
+  const inductionText = requiresInduction
+    ? ' PERHATIAN K3: Anda WAJIB mengikuti Safety Induction oleh Tim SHE terlebih dahulu. Selama belum di-induction, Anda DILARANG untuk mulai bekerja.'
+    : '';
+  const text = `Halo ${name}, pendaftaran kunjungan Anda (${visitNumber}) di Semen Merah Putih - Plant Batam telah berhasil. Departemen: ${department}. Keperluan: ${purpose || '-'}. Tunjukkan QR Code terlampir kepada petugas Security di POS 1.${inductionText}`;
+  const inductionNoteHtml = requiresInduction
+    ? `<div style="margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;"><b>⛔ WAJIB SAFETY INDUCTION K3 (DILARANG MULAI BEKERJA):</b><br/>Kunjungan Anda mencakup <b>Pekerjaan Lapangan / Area Pabrik</b>${workDescription ? ` (${esc(workDescription)})` : ''}. Anda <b>WAJIB mengikuti Safety Induction oleh Tim SHE</b> terlebih dahulu. Selama belum di-induction, Anda <b>DILARANG</b> untuk memulai pekerjaan.</div>`
+    : '';
   const html = renderLayout({
     badgeText: 'Pendaftaran Walk-In',
     badgeColor: '#059669',
@@ -153,21 +159,29 @@ export function guestWalkInPassEmail({ name, company, visitNumber, department, p
       { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name), rawHtml: true },
       { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
       { label: 'Departemen', value: department },
-      { label: 'Keperluan', value: purpose || '-' }
+      { label: 'Keperluan', value: purpose || '-' },
+      ...(requiresInduction ? [{ label: 'Status K3', value: 'Wajib Safety Induction Tim SHE (Dilarang Bekerja Sebelum Induction)' }] : [])
     ],
     qrCid: qrBuffer ? 'qrcode' : null,
     ctaUrl: passUrl || null,
     ctaLabel: 'Buka Pass Kunjungan Digital',
     noteHtml:
-      '<b>Panduan Pos Security:</b><br/>1. Tunjukkan QR Code di atas kepada petugas Security di POS 1.<br/>2. Petugas akan memindai QR Code dan menyerahkan Badge Tamu.<br/>3. Wajib mematuhi standar K3 selama berada di kawasan pabrik.'
+      '<b>Panduan Pos Security:</b><br/>1. Tunjukkan QR Code di atas kepada petugas Security di POS 1.<br/>2. Petugas akan memindai QR Code dan menyerahkan Badge Tamu.<br/>3. Wajib mematuhi standar K3 selama berada di kawasan pabrik.' +
+      inductionNoteHtml
   });
   const attachments = qrBuffer ? [{ filename: `QR-${visitNumber}.png`, content: qrBuffer, cid: 'qrcode' }] : [];
   return { subject, text, html, attachments };
 }
 
-export function guestPreRegisteredPassEmail({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, passUrl, qrBuffer }) {
+export function guestPreRegisteredPassEmail({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, passUrl, qrBuffer, requiresInduction, workDescription }) {
   const subject = `[VMS] Undangan Kunjungan Resmi — ${visitNumber}`;
-  const text = `Halo ${name}, Anda dijadwalkan berkunjung ke Semen Merah Putih - Plant Batam pada ${fmtDate(date)} pukul ${time || '09:00'} WIB. No. Kunjungan: ${visitNumber}, Departemen: ${department}, PIC: ${picName || '-'}.`;
+  const inductionText = requiresInduction
+    ? ' PERHATIAN K3: Anda WAJIB mengikuti Safety Induction oleh Tim SHE terlebih dahulu setelah tiba. Selama belum di-induction, Anda DILARANG untuk mulai bekerja.'
+    : '';
+  const text = `Halo ${name}, Anda dijadwalkan berkunjung ke Semen Merah Putih - Plant Batam pada ${fmtDate(date)} pukul ${time || '09:00'} WIB. No. Kunjungan: ${visitNumber}, Departemen: ${department}, PIC: ${picName || '-'}.${inductionText}`;
+  const inductionNoteHtml = requiresInduction
+    ? `<div style="margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;"><b>⛔ WAJIB SAFETY INDUCTION K3 (DILARANG MULAI BEKERJA):</b><br/>Jadwal kunjungan Anda mencakup <b>Pekerjaan Lapangan / Area Pabrik</b>${workDescription ? ` (${esc(workDescription)})` : ''}. Anda <b>WAJIB mengikuti Safety Induction oleh Tim SHE</b> terlebih dahulu. Selama belum di-induction, Anda <b>DILARANG</b> untuk memulai pekerjaan.</div>`
+    : '';
   const html = renderLayout({
     badgeText: 'Undangan Kunjungan',
     badgeColor: '#2563eb',
@@ -181,39 +195,54 @@ export function guestPreRegisteredPassEmail({ name, company, visitNumber, depart
       { label: 'Departemen', value: department },
       { label: 'PIC Dituju', value: picName || '-' },
       { label: 'Keperluan', value: purpose || '-' },
-      { label: 'Instansi', value: company || 'Pribadi / Perorangan' }
+      { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
+      ...(requiresInduction ? [{ label: 'Status K3', value: 'Wajib Safety Induction Tim SHE (Dilarang Bekerja Sebelum Induction)' }] : [])
     ],
     qrCid: qrBuffer ? 'qrcode' : null,
     ctaUrl: passUrl || null,
     ctaLabel: 'Buka Pass Kunjungan Digital',
     noteHtml:
-      '<b>Petunjuk Kedatangan:</b><br/>1. Tunjukkan QR Code di atas kepada petugas Security saat tiba di gerbang pabrik.<br/>2. Harap hadir tepat waktu sesuai jadwal kunjungan.<br/>3. Gunakan pakaian rapi, sepatu tertutup, dan patuhi standar K3 pabrik.'
+      '<b>Petunjuk Kedatangan:</b><br/>1. Tunjukkan QR Code di atas kepada petugas Security saat tiba di gerbang pabrik.<br/>2. Harap hadir tepat waktu sesuai jadwal kunjungan.<br/>3. Gunakan pakaian rapi, sepatu tertutup, dan patuhi standar K3 pabrik.' +
+      inductionNoteHtml
   });
   const attachments = qrBuffer ? [{ filename: `QR-${visitNumber}.png`, content: qrBuffer, cid: 'qrcode' }] : [];
   return { subject, text, html, attachments };
 }
 
-export function guestCheckOutPassEmail({ name, visitNumber, checkInAt, purpose, guestNames, badge, passUrl, qrBuffer }) {
-  const subject = `[VMS] Check-In Berhasil & QR Check-Out — ${visitNumber}`;
-  const text = `Halo ${name}, kedatangan Anda (${visitNumber}) telah divalidasi masuk pada ${fmtTime(checkInAt)} WIB. Simpan QR Code terlampir untuk proses Check-Out saat meninggalkan kawasan pabrik.`;
+export function guestCheckOutPassEmail({ name, visitNumber, checkInAt, purpose, guestNames, badge, passUrl, qrBuffer, requiresInduction, inductionStatus, workDescription }) {
+  const needsInduction = requiresInduction && inductionStatus !== 'COMPLETED';
+  const subject = needsInduction
+    ? `[VMS] Check-In Berhasil (Wajib Induction SHE Sebelum Bekerja) — ${visitNumber}`
+    : `[VMS] Check-In Berhasil & QR Check-Out — ${visitNumber}`;
+  const inductionText = needsInduction
+    ? ' PERHATIAN K3: Anda WAJIB mengikuti Safety Induction K3 oleh Tim SHE terlebih dahulu. Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.'
+    : '';
+  const text = `Halo ${name}, kedatangan Anda (${visitNumber}) telah divalidasi masuk pada ${fmtTime(checkInAt)} WIB. Simpan QR Code terlampir untuk proses Check-Out saat meninggalkan kawasan pabrik.${inductionText}`;
+  const inductionNoteHtml = needsInduction
+    ? `<div style="margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;"><b>⛔ DILARANG MULAI BEKERJA SEBELUM SAFETY INDUCTION K3:</b><br/>Kunjungan Anda terdaftar untuk <b>Pekerjaan Lapangan / Area Pabrik</b>${workDescription ? ` (${esc(workDescription)})` : ''}. Anda <b>WAJIB menerima Safety Induction oleh Tim SHE</b> terlebih dahulu. Selama belum di-induction oleh Tim SHE, Anda <b>DILARANG</b> untuk memulai pekerjaan. Notifikasi izin mulai bekerja akan dikirim otomatis setelah Tim SHE menyelesaikan induction Anda.</div>`
+    : '';
   const html = renderLayout({
-    badgeText: 'Check-In Berhasil',
-    badgeColor: '#059669',
+    badgeText: needsInduction ? 'Check-In · Wajib Induction K3' : 'Check-In Berhasil',
+    badgeColor: needsInduction ? '#d97706' : '#059669',
     title: 'Validasi Masuk (Check-In) Berhasil',
-    intro: `Halo <b>${esc(name)}</b>, kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di kawasan pabrik Semen Merah Putih.`,
+    intro: needsInduction
+      ? `Halo <b>${esc(name)}</b>, kedatangan Anda telah divalidasi di Pos Security. Mohon segera mengikuti <b>Safety Induction K3 bersama Tim SHE</b> sebelum memulai pekerjaan.`
+      : `Halo <b>${esc(name)}</b>, kedatangan Anda telah berhasil divalidasi oleh petugas Security. Selamat beraktivitas di kawasan pabrik Semen Merah Putih.`,
     rows: [
       { label: 'Status', value: 'Di Dalam Pabrik (Check-In)' },
       { label: 'No. Kunjungan', value: visitNumber },
       { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name, badge), rawHtml: true },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
       { label: 'Keperluan', value: purpose || '-' },
-      { label: 'Lokasi', value: 'Kawasan Pabrik Plant Batam' }
+      { label: 'Lokasi', value: 'Kawasan Pabrik Plant Batam' },
+      ...(needsInduction ? [{ label: 'Status K3', value: 'Belum Induction — Dilarang Mulai Bekerja' }] : [])
     ],
     qrCid: qrBuffer ? 'qrcode' : null,
     ctaUrl: passUrl || null,
     ctaLabel: 'Buka QR Check-Out',
     noteHtml:
-      '<b>Panduan Keluar (Check-Out):</b><br/>1. Simpan QR Code di atas dengan baik.<br/>2. QR Code ini <b>WAJIB</b> ditunjukkan kepada petugas Security saat keluar meninggalkan kawasan pabrik.<br/>3. Kembalikan Badge Tamu kepada petugas Security sebelum meninggalkan gerbang.'
+      '<b>Panduan Keluar (Check-Out):</b><br/>1. Simpan QR Code di atas dengan baik.<br/>2. QR Code ini <b>WAJIB</b> ditunjukkan kepada petugas Security saat keluar meninggalkan kawasan pabrik.<br/>3. Kembalikan Badge Tamu kepada petugas Security sebelum meninggalkan gerbang.' +
+      inductionNoteHtml
   });
   const attachments = qrBuffer ? [{ filename: `QR-OUT-${visitNumber}.png`, content: qrBuffer, cid: 'qrcode' }] : [];
   return { subject, text, html, attachments };
@@ -242,12 +271,21 @@ export function guestCheckedOutEmail({ name, visitNumber, checkInAt, checkOutAt,
   return { subject, text, html };
 }
 
-export function picGuestArrivedEmail({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames }) {
-  const subject = `[VMS] Tamu Anda Telah Tiba: ${guestName} (${visitNumber})`;
-  const text = `Halo ${picName}, tamu Anda ${guestName} (${company || 'Pribadi'}) telah check-in pada ${fmtTime(checkInAt)} WIB. No. Kunjungan: ${visitNumber}, Keperluan: ${purpose || '-'}. Mohon segera menemui tamu di area lobi.`;
+export function picGuestArrivedEmail({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames, requiresInduction, inductionStatus, workDescription }) {
+  const needsInduction = requiresInduction && inductionStatus !== 'COMPLETED';
+  const subject = needsInduction
+    ? `[VMS] Tamu Pekerjaan Tiba (Wajib Induction SHE): ${guestName} (${visitNumber})`
+    : `[VMS] Tamu Anda Telah Tiba: ${guestName} (${visitNumber})`;
+  const inductionText = needsInduction
+    ? ' PERHATIAN K3: Tamu ini bertujuan melakukan pekerjaan lapangan dan WAJIB mengikuti Safety Induction oleh Tim SHE terlebih dahulu. Tamu DILARANG mulai bekerja sebelum di-induction.'
+    : '';
+  const text = `Halo ${picName}, tamu Anda ${guestName} (${company || 'Pribadi'}) telah check-in pada ${fmtTime(checkInAt)} WIB. No. Kunjungan: ${visitNumber}, Keperluan: ${purpose || '-'}.${inductionText}`;
+  const inductionNoteHtml = needsInduction
+    ? `<div style="margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;"><b>⛔ PERHATIAN K3 — DILARANG MULAI BEKERJA SEBELUM INDUCTION:</b><br/>Tamu ini terdaftar untuk <b>Pekerjaan Lapangan / Area Pabrik</b>${workDescription ? ` (${esc(workDescription)})` : ''}. Tamu <b>WAJIB mengikuti Safety Induction oleh Tim SHE</b> terlebih dahulu dan <b>DILARANG mulai bekerja</b> sebelum mendapat konfirmasi induction selesai dari Tim SHE.</div>`
+    : '';
   const html = renderLayout({
-    badgeText: 'Tamu Telah Tiba',
-    badgeColor: '#059669',
+    badgeText: needsInduction ? 'Tamu Tiba · Wajib Induction K3' : 'Tamu Telah Tiba',
+    badgeColor: needsInduction ? '#d97706' : '#059669',
     title: 'Notifikasi Kedatangan Tamu',
     intro: `Halo <b>${esc(picName)}</b>, tamu kunjungan Anda telah menyelesaikan validasi di Pos Security dan saat ini telah memasuki kawasan pabrik:`,
     rows: [
@@ -258,9 +296,14 @@ export function picGuestArrivedEmail({ picName, guestName, company, department, 
       { label: 'Departemen', value: department },
       { label: 'PIC Dituju', value: picName },
       { label: 'Keperluan', value: purpose || '-' },
-      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` }
+      { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      ...(needsInduction ? [{ label: 'Status K3', value: 'Belum Induction — Belum Diizinkan Bekerja' }] : [])
     ],
-    noteHtml: '<b>Tindakan Anda:</b> Mohon segera menemui atau berkoordinasi dengan tamu Anda di area lobi resepsionis.'
+    noteHtml:
+      (needsInduction
+        ? '<b>Tindakan Anda:</b> Mohon arahkan/dampingi tamu untuk menyelesaikan Safety Induction bersama Tim SHE sebelum pekerjaan dimulai.'
+        : '<b>Tindakan Anda:</b> Mohon segera menemui atau berkoordinasi dengan tamu Anda di area lobi resepsionis.') +
+      inductionNoteHtml
   });
   return { subject, text, html };
 }
@@ -415,6 +458,82 @@ export function sheDepartureAlertEmail({
       { label: 'Total Durasi', value: dur }
     ],
     noteHtml: 'Data headcount lapangan telah diperbarui secara otomatis di sistem VMS.'
+  });
+  return { subject, text, html };
+}
+
+export function guestInductionCompletedEmail({
+  name,
+  visitNumber,
+  company,
+  department,
+  picName,
+  workDescription,
+  inductionAt,
+  sheOfficerName,
+  inductionNotes,
+  guestNames,
+  badge
+}) {
+  const subject = `[VMS K3 / SHE] Safety Induction Selesai — Diizinkan Mulai Bekerja (${visitNumber})`;
+  const text = `Halo ${name}, Anda telah menyelesaikan Safety Induction K3 oleh Tim SHE (${sheOfficerName || 'Tim SHE'}) pada ${fmtDate(inductionAt)}, ${fmtTime(inductionAt)} WIB. Anda SUDAH DIIZINKAN untuk mulai melakukan pekerjaan (${workDescription || 'Pekerjaan Area Pabrik'}).`;
+  const html = renderLayout({
+    badgeText: 'Induction Selesai · Diizinkan Bekerja',
+    badgeColor: '#059669',
+    title: 'Safety Induction K3 Selesai — Anda Diizinkan Mulai Bekerja',
+    intro: `Halo <b>${esc(name)}</b>, Anda telah menyelesaikan <b>Safety Induction K3</b> oleh Tim SHE <b>Semen Merah Putih - Plant Batam</b>. Dengan ini Anda <b>SUDAH DIIZINKAN untuk mulai melakukan pekerjaan</b> di area lapangan/pabrik.`,
+    rows: [
+      { label: 'Status K3', value: 'Sudah di-Induction (Diizinkan Mulai Bekerja)' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu / Pekerja', value: formatGuestHtml(guestNames, name, badge), rawHtml: true },
+      { label: 'Instansi / Perusahaan', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen Tujuan', value: department || '-' },
+      { label: 'PIC / Penanggung Jawab', value: picName || '-' },
+      { label: 'Rencana Pekerjaan', value: workDescription || 'Pekerjaan di Area Pabrik / Lapangan' },
+      { label: 'Petugas Induction (Tim SHE)', value: sheOfficerName || 'Tim SHE' },
+      { label: 'Waktu Selesai Induction', value: `${fmtDate(inductionAt)}, ${fmtTime(inductionAt)} WIB` },
+      ...(inductionNotes ? [{ label: 'Catatan Tim SHE', value: inductionNotes }] : [])
+    ],
+    noteHtml:
+      '<b>Pengingat Keselamatan Kerja (K3):</b> Selalu gunakan APD lengkap sesuai standar, patuhi seluruh rambu keselamatan, dan utamakan keselamatan kerja selama berada di area pabrik.'
+  });
+  return { subject, text, html };
+}
+
+export function picInductionCompletedEmail({
+  picName,
+  guestName,
+  visitNumber,
+  company,
+  department,
+  workDescription,
+  inductionAt,
+  sheOfficerName,
+  inductionNotes,
+  guestNames,
+  badge
+}) {
+  const subject = `[VMS K3 / SHE] Tamu Sudah di-Induction & Boleh Bekerja: ${guestName} (${visitNumber})`;
+  const text = `Halo ${picName || 'PIC'}, tamu/pekerja Anda ${guestName} (${company || 'Pribadi'}) telah menyelesaikan Safety Induction K3 oleh Tim SHE (${sheOfficerName || 'Tim SHE'}) pada ${fmtDate(inductionAt)}, ${fmtTime(inductionAt)} WIB dan SUDAH DIIZINKAN untuk mulai melakukan pekerjaan.`;
+  const html = renderLayout({
+    badgeText: 'Induction Selesai · Diizinkan Bekerja',
+    badgeColor: '#059669',
+    title: 'Tamu Sudah di-Induction K3 & Diizinkan Mulai Bekerja',
+    intro: `Halo <b>${esc(picName || 'PIC')}</b>, tamu / pekerja di bawah tanggung jawab Anda telah menyelesaikan <b>Safety Induction K3</b> oleh Tim SHE dan <b>SUDAH DIIZINKAN untuk mulai melakukan pekerjaan</b> di area lapangan/pabrik:`,
+    rows: [
+      { label: 'Status K3', value: 'Sudah di-Induction (Diizinkan Mulai Bekerja)' },
+      { label: 'No. Kunjungan', value: visitNumber },
+      { label: 'Nama Tamu / Pekerja', value: formatGuestHtml(guestNames, guestName, badge), rawHtml: true },
+      { label: 'Instansi / Perusahaan', value: company || 'Pribadi / Perorangan' },
+      { label: 'Departemen', value: department || '-' },
+      { label: 'PIC / Penanggung Jawab', value: picName || '-' },
+      { label: 'Rencana Pekerjaan', value: workDescription || 'Pekerjaan di Area Pabrik / Lapangan' },
+      { label: 'Petugas Induction (Tim SHE)', value: sheOfficerName || 'Tim SHE' },
+      { label: 'Waktu Selesai Induction', value: `${fmtDate(inductionAt)}, ${fmtTime(inductionAt)} WIB` },
+      ...(inductionNotes ? [{ label: 'Catatan Tim SHE', value: inductionNotes }] : [])
+    ],
+    noteHtml:
+      '<b>Informasi:</b> Pekerjaan sudah dapat dimulai dengan tetap mematuhi standar K3 dan penggunaan APD lengkap di area kerja.'
   });
   return { subject, text, html };
 }
