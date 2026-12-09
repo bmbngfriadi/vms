@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, FileSpreadsheet, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2 } from 'lucide-react';
-import { api, endpoints, errMsg, fmtDateTime, fmtDate, fmtTime, todayISO } from '../lib/api.js';
+import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2 } from 'lucide-react';
+import { endpoints, errMsg, fmtDateTime, fmtDate, fmtTime, todayISO } from '../lib/api.js';
 import StatusBadge, { TYPE_LABEL } from '../components/StatusBadge.jsx';
 import VisitEditModal from '../components/VisitEditModal.jsx';
 import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
@@ -28,7 +28,6 @@ export default function Visits() {
   const canCreate = can('visit.create');
   const canEdit = can('visit.edit');
   const canDelete = can('visit.delete');
-  const canExport = can('report.export');
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
@@ -37,7 +36,6 @@ export default function Visits() {
   const [date, setDate] = useState('');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
-  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
   const [detail, setDetail] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
@@ -84,30 +82,6 @@ export default function Visits() {
     return () => clearTimeout(timer);
   }, [load, search]);
 
-  const downloadExcel = async () => {
-    setExporting(true);
-    try {
-      const res = await api.get('/visits/export/excel', {
-        params: { status, startDate: date || undefined, endDate: date || undefined },
-        responseType: 'blob'
-      });
-      const url = URL.createObjectURL(
-        new Blob([res.data], {
-          type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        })
-      );
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `data-kunjungan-batam-${date || todayISO()}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      customAlert({ title: 'Gagal Unduh', message: errMsg(err, 'Gagal mengunduh Excel'), type: 'error' });
-    } finally {
-      setExporting(false);
-    }
-  };
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -130,18 +104,6 @@ export default function Visits() {
             <QrCode size={16} />
             <span className="hidden sm:inline">QR Walk-In</span>
           </button>
-
-          {canExport && (
-            <button
-              className="btn-ghost py-2.5 px-3 min-h-[42px] rounded-xl"
-              onClick={downloadExcel}
-              disabled={exporting}
-              title="Unduh laporan Excel (.xlsx)"
-            >
-              {exporting ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} />}
-              <span className="hidden sm:inline">{t('action.export', 'Unduh Excel')}</span>
-            </button>
-          )}
           {canCreate && (
             <button className="btn-primary py-2.5 px-3.5 min-h-[42px] rounded-xl font-bold" onClick={() => setShowCreate(true)}>
               <CalendarPlus size={16} /> {t('visits.btn_preregister', 'Buat Janji Temu')}
