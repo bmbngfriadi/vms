@@ -274,25 +274,27 @@ export default function Visits() {
                   </div>
                 </div>
 
-                {/* Waktu Masuk & Keluar */}
-                {(v.checkInAt || v.checkOutAt) && (
-                  <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                    <div>
-                      {v.checkInAt && (
-                        <span>
-                          Masuk: <b className="text-slate-700 dark:text-slate-300 font-mono">{fmtTime(v.checkInAt)}</b>
-                        </span>
-                      )}
-                    </div>
-                    <div>
-                      {v.checkOutAt && (
-                        <span>
-                          Keluar: <b className="text-slate-700 dark:text-slate-300 font-mono">{fmtTime(v.checkOutAt)}</b>
-                        </span>
-                      )}
-                    </div>
+                {/* Tanggal, Waktu Masuk & Keluar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span>
+                    {t('visits.col_date', 'Tanggal')}:{' '}
+                    <b className="text-slate-700 dark:text-slate-300 font-mono">
+                      {fmtDate(v.checkInAt || v.scheduledDate || v.createdAt)}
+                    </b>
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {v.checkInAt && (
+                      <span>
+                        Masuk: <b className="text-slate-700 dark:text-slate-300 font-mono">{fmtTime(v.checkInAt)}</b>
+                      </span>
+                    )}
+                    {v.checkOutAt && (
+                      <span>
+                        Keluar: <b className="text-slate-700 dark:text-slate-300 font-mono">{fmtTime(v.checkOutAt)}</b>
+                      </span>
+                    )}
                   </div>
-                )}
+                </div>
 
                 {/* Tombol Aksi Mobile */}
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -348,6 +350,7 @@ export default function Visits() {
                 <th className="th">{t('visits.col_pic', 'PIC')}</th>
                 <th className="th">{t('visits.col_type', 'Tipe')}</th>
                 <th className="th">{t('visits.col_status', 'Status')}</th>
+                <th className="th">{t('visits.col_date', 'Tanggal')}</th>
                 <th className="th">{t('visits.col_in', 'Masuk')}</th>
                 <th className="th">{t('visits.col_out', 'Keluar')}</th>
                 {(canEdit || canDelete) && <th className="th text-right">{t('visits.col_action', 'Aksi')}</th>}
@@ -358,7 +361,7 @@ export default function Visits() {
                 <tr>
                   <td
                     className="td text-center py-10 text-slate-400 dark:text-slate-500"
-                    colSpan={canEdit || canDelete ? 9 : 8}
+                    colSpan={canEdit || canDelete ? 10 : 9}
                   >
                     <Loader2 className="animate-spin inline mr-2" size={16} />
                     Memuat data...
@@ -369,7 +372,7 @@ export default function Visits() {
                 <tr>
                   <td
                     className="td text-center py-10 text-slate-400 dark:text-slate-500"
-                    colSpan={canEdit || canDelete ? 9 : 8}
+                    colSpan={canEdit || canDelete ? 10 : 9}
                   >
                     {t('visits.empty', 'Tidak ada data kunjungan.')}
                   </td>
@@ -401,6 +404,9 @@ export default function Visits() {
                     </td>
                     <td className="td">
                       <StatusBadge status={v.status} />
+                    </td>
+                    <td className="td text-slate-600 dark:text-slate-400 font-mono text-xs whitespace-nowrap">
+                      {fmtDate(v.checkInAt || v.scheduledDate || v.createdAt)}
                     </td>
                     <td className="td text-slate-600 dark:text-slate-400 font-mono text-xs">
                       {v.checkInAt ? fmtTime(v.checkInAt) : '-'}
