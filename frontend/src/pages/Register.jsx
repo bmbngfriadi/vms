@@ -396,7 +396,7 @@ export default function Register() {
                 <span>
                   {t(
                     'register.success_note',
-                    'Simpan barcode ini atau periksa gambar barcode yang telah dikirimkan ke WhatsApp Anda. Tunjukkan barcode kepada petugas Security di Pos Utama saat tiba.'
+                    'Simpan barcode ini dan tunjukan kepada petugas security untuk validasi akses masuk anda, Barcode untuk keluar akan dikirimkan setelah validasi check-in oleh petugas security, periksa whatsapp/email anda.'
                   )}
                 </span>
               </p>
