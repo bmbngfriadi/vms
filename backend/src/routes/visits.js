@@ -11,7 +11,6 @@ import * as msg from '../wa/messages.js';
 import { normalizeEmail } from '../mail/client.js';
 import { notifyEmail } from '../mail/notify.js';
 import * as mailTpl from '../mail/templates.js';
-import { recognizeIdentityImage } from '../lib/ocr.js';
 import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 
 const router = express.Router();
@@ -701,24 +700,6 @@ publicRouter.get('/pics', async (req, res) => {
 });
 
 // ============================================================
-// PUBLIC: pembacaan OCR nomor identitas dari foto KTP/SIM/Paspor
-// ============================================================
-
-publicRouter.post('/ocr-id', async (req, res) => {
-  try {
-    const { image, ocrImage, nikStripImage } = req.body || {};
-    if (!image) {
-      return res.status(400).json({ error: 'Data foto identitas wajib dikirim' });
-    }
-    const result = await recognizeIdentityImage(image, { ocrImage, nikStripImage });
-    res.json(result);
-  } catch (err) {
-    console.error('[OCR Error]', err.message);
-    res.status(500).json({ error: 'Gagal memproses pembacaan foto identitas' });
-  }
-});
-
-// ============================================================
 // PUBLIC: auto-lookup data tamu berulang berdasarkan nama & WhatsApp
 // ============================================================
 
@@ -889,8 +870,10 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       workDescription
     } = req.body || {};
 
-    if (!fullName || !phone || !departmentId || !picUserId || !purpose) {
-      return res.status(400).json({ error: 'Nama, nomor WhatsApp, departemen, PIC, dan keperluan wajib diisi' });
+    if (!fullName || !phone || !String(identityNumber || '').trim() || !String(company || '').trim() || !departmentId || !picUserId || !purpose) {
+      return res.status(400).json({
+        error: 'Nama, nomor WhatsApp, nomor identitas, perusahaan/instansi, departemen, PIC, dan keperluan wajib diisi'
+      });
     }
 
     const cleanEmail = email ? normalizeEmail(email) : null;
@@ -1363,8 +1346,10 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
       workDescription
     } = req.body || {};
 
-    if (!fullName || !phone || !purpose || !scheduledDate) {
-      return res.status(400).json({ error: 'Nama tamu, nomor WhatsApp, keperluan, dan tanggal wajib diisi' });
+    if (!fullName || !phone || !String(identityNumber || '').trim() || !String(company || '').trim() || !purpose || !scheduledDate) {
+      return res.status(400).json({
+        error: 'Nama tamu, nomor WhatsApp, nomor identitas, perusahaan/instansi, keperluan, dan tanggal wajib diisi'
+      });
     }
 
     const cleanEmail = email ? normalizeEmail(email) : null;

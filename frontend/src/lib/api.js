@@ -47,8 +47,6 @@ export const endpoints = {
   publicPass: (token) => api.get(`/public/pass/${token}`).then((r) => r.data),
   publicCheckIn: (token, payload) => api.post(`/public/pass/${token}/check-in`, payload).then((r) => r.data),
   publicCheckOut: (token, payload) => api.post(`/public/pass/${token}/check-out`, payload).then((r) => r.data),
-  ocrId: (image, extra = {}) =>
-    api.post('/public/ocr-id', { image, ...extra }, { timeout: 60000 }).then((r) => r.data),
 
   stats: () => api.get('/visits/stats/summary').then((r) => r.data),
   visits: (params) => api.get('/visits', { params }).then((r) => r.data),

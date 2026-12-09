@@ -1008,8 +1008,8 @@ function CreateModal({ user, onClose, onCreated }) {
             />
           </div>
           <div className="w-full min-w-0">
-            <label className="label">{t('register.company', 'Perusahaan')}</label>
-            <input className="input" value={form.company} onChange={set('company')} />
+            <label className="label">{t('register.company', 'Perusahaan / Instansi *')}</label>
+            <input className="input" value={form.company} onChange={set('company')} required />
           </div>
           <div className="sm:col-span-2 w-full min-w-0">
             <label className="label">{t('register.email', 'Email Tamu (Opsional)')}</label>
@@ -1118,20 +1118,6 @@ function CreateModal({ user, onClose, onCreated }) {
                 <IdentityPhotoCapture
                   value={form.identityPhoto}
                   onChange={(photo) => setForm((c) => ({ ...c, identityPhoto: photo }))}
-                  onNikDetected={(detectedNik) => {
-                    const cleanId = String(detectedNik || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-                    setForm((c) => {
-                      const names = [...(c.guestNames || [emptyGuestEntry()])];
-                      if (typeof names[0] === 'object' && names[0]) {
-                        names[0] = { ...names[0], identityNumber: cleanId };
-                      }
-                      return {
-                        ...c,
-                        identityNumber: cleanId,
-                        guestNames: names
-                      };
-                    });
-                  }}
                   label="Foto Identitas (KTP/SIM/Paspor) — Opsional"
                   required={false}
                 />
@@ -1143,22 +1129,14 @@ function CreateModal({ user, onClose, onCreated }) {
           </div>
 
           <div className="sm:col-span-2 w-full min-w-0">
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="label mb-0">No. Identitas (KTP/SIM/Paspor)</label>
-              {form.identityNumber && (
-                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded">
-                  Terbaca / Diisi
-                </span>
-              )}
-            </div>
+            <label className="label">{t('register.identity_number', 'No. Identitas (KTP/SIM/Paspor) *')}</label>
             <input
-              type="tel"
+              type="text"
               className="input font-mono"
               value={form.identityNumber}
               onChange={set('identityNumber')}
-              placeholder="Nomor identitas (opsional)..."
-              inputMode="tel"
-              pattern="[0-9]*"
+              placeholder="Masukkan nomor identitas..."
+              required
             />
           </div>
           <div className="w-full min-w-0">

@@ -132,8 +132,10 @@ export default function Register() {
 
   const set = (k) => (e) => {
     let val = e.target.value;
-    if (k === 'phone' || k === 'identityNumber') {
+    if (k === 'phone') {
       val = val.replace(/\D/g, '');
+    } else if (k === 'identityNumber') {
+      val = val.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
     }
     setForm((curr) => {
       const next = { ...curr, [k]: val };
@@ -246,6 +248,18 @@ export default function Register() {
     if (!form.identityPhoto) {
       setError(t('register.photo_required_alert', 'Foto identitas (KTP/SIM/Paspor) wajib dilampirkan.'));
       window.scrollTo({ top: 120, behavior: 'smooth' });
+      return;
+    }
+
+    if (!(form.identityNumber || '').trim()) {
+      setError('No. Identitas (KTP/SIM/Paspor) wajib diisi.');
+      window.scrollTo({ top: 240, behavior: 'smooth' });
+      return;
+    }
+
+    if (!(form.company || '').trim()) {
+      setError('Perusahaan / Instansi wajib diisi.');
+      window.scrollTo({ top: 280, behavior: 'smooth' });
       return;
     }
 
@@ -626,20 +640,6 @@ export default function Register() {
                       <IdentityPhotoCapture
                         value={form.identityPhoto}
                         onChange={(photo) => setForm((curr) => ({ ...curr, identityPhoto: photo }))}
-                        onNikDetected={(detectedNik) => {
-                          const cleanId = String(detectedNik || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
-                          setForm((curr) => {
-                            const names = [...(curr.guestNames || [emptyGuestEntry()])];
-                            if (typeof names[0] === 'object' && names[0]) {
-                              names[0] = { ...names[0], identityNumber: cleanId };
-                            }
-                            return {
-                              ...curr,
-                              identityNumber: cleanId,
-                              guestNames: names
-                            };
-                          });
-                        }}
                         required
                       />
                     </div>
@@ -647,34 +647,27 @@ export default function Register() {
                 </div>
 
                 <div className="min-w-0">
-                  <div className="flex flex-wrap items-center justify-between gap-1 mb-1.5">
-                    <label className="label mb-0">
-                      {t('register.identity_number', 'No. Identitas (KTP/SIM/Paspor)')}
-                    </label>
-                    {form.identityNumber && (
-                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold uppercase tracking-wider bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded shrink-0">
-                        {t('register.can_edit', 'Dapat Dikoreksi')}
-                      </span>
-                    )}
-                  </div>
+                  <label className="label">
+                    {t('register.identity_number', 'No. Identitas (KTP/SIM/Paspor) *')}
+                  </label>
                   <input
-                    type="tel"
-                    className="input font-mono text-sm py-2.5 px-3 rounded-xl bg-slate-50/50 dark:bg-slate-800/50"
+                    type="text"
+                    className="input font-mono text-sm py-2.5 px-3 rounded-xl"
                     value={form.identityNumber}
                     onChange={set('identityNumber')}
                     placeholder=""
-                    inputMode="tel"
-                    pattern="[0-9]*"
+                    required
                   />
                 </div>
 
                 <div>
-                  <label className="label">{t('register.company', 'Perusahaan / Instansi')}</label>
+                  <label className="label">{t('register.company', 'Perusahaan / Instansi *')}</label>
                   <input
                     className="input text-sm py-2.5 px-3 rounded-xl"
                     value={form.company}
                     onChange={set('company')}
                     placeholder=""
+                    required
                   />
                 </div>
               </div>

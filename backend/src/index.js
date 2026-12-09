@@ -14,7 +14,6 @@ import sheRoutes from './routes/she.js';
 import inductionLetterRoutes from './routes/inductionLetter.js';
 import { startWhatsApp, shutdownWhatsApp } from './wa/client.js';
 import { verifyEmailConnection } from './mail/client.js';
-import { warmOcrWorker } from './lib/ocr.js';
 
 dotenv.config();
 
@@ -89,7 +88,6 @@ const server = app.listen(PORT, () => {
   console.log(`VMS API listening on :${PORT}`);
   startWhatsApp().catch((e) => console.error('[WA] Gagal start:', e.message));
   verifyEmailConnection().catch((e) => console.error('[Mail] Gagal verifikasi:', e.message));
-  warmOcrWorker();
 });
 
 const shutdown = async () => {

@@ -592,34 +592,20 @@ export default function Pass() {
                       <IdentityPhotoCapture
                         value={securityPhoto}
                         onChange={(photo) => setSecurityPhoto(photo)}
-                        onNikDetected={(detectedNik) => {
-                          if (!securityIdentityNumber) {
-                            setSecurityIdentityNumber((detectedNik || '').replace(/\D/g, ''));
-                          }
-                        }}
                         label="Ambil Foto KTP/SIM/Paspor Tamu (Wajib) *"
                         required
                       />
 
                       <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="label text-[11px] font-bold mb-0">
-                            Nomor Identitas (KTP/SIM/Paspor) <span className="text-red-500">*</span>
-                          </label>
-                          {securityIdentityNumber && (
-                            <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded">
-                              Terbaca Otomatis
-                            </span>
-                          )}
-                        </div>
+                        <label className="label text-[11px] font-bold mb-1">
+                          Nomor Identitas (KTP/SIM/Paspor) <span className="text-red-500">*</span>
+                        </label>
                         <input
-                          type="tel"
+                          type="text"
                           className="input text-xs py-2 px-3 rounded-xl font-mono bg-white dark:bg-slate-900"
                           value={securityIdentityNumber}
-                          onChange={(e) => setSecurityIdentityNumber(e.target.value.replace(/\D/g, ''))}
-                          placeholder="Masukkan nomor identitas tamu (angka saja)..."
-                          inputMode="tel"
-                          pattern="[0-9]*"
+                          onChange={(e) => setSecurityIdentityNumber(e.target.value)}
+                          placeholder="Masukkan nomor identitas tamu..."
                           required
                         />
                       </div>

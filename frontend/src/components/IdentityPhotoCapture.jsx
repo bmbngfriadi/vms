@@ -14,7 +14,6 @@ import {
   Focus,
   Smartphone
 } from 'lucide-react';
-import { endpoints } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
 import { useDialog } from '../lib/dialog.jsx';
 
@@ -63,176 +62,8 @@ function measureSharpness(sourceCanvas) {
 }
 
 /**
- * Pra-proses 1 (Clean Blue-Channel Grayscale + Center-Weighted Contrast Stretch):
- * - Menggunakan kanal Biru dominan agar motif biru/cyan e-KTP memudar.
- * - Histogram p3..p97 dihitung dari area tengah (15%..85%) agar latar gelap jari/laptop
- *   di tepi foto tidak merusak kontras tinta NIK.
- */
-function buildBlueGrayOcrDataUrl(sourceCanvas, targetWidth = 1100) {
-  const sw = sourceCanvas.width;
-  const sh = sourceCanvas.height;
-  if (sw < 20 || sh < 20) return null;
-
-  const scale = targetWidth / sw;
-  const dw = Math.min(1400, Math.max(Math.min(sw, targetWidth), Math.round(sw * Math.min(2.0, Math.max(0.7, scale)))));
-  const dh = Math.round((sh / sw) * dw);
-
-  const c = document.createElement('canvas');
-  c.width = dw;
-  c.height = dh;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sourceCanvas, 0, 0, sw, sh, 0, 0, dw, dh);
-
-  const imgData = ctx.getImageData(0, 0, dw, dh);
-  const d = imgData.data;
-  const len = dw * dh;
-  const gray = new Uint8Array(len);
-  const hist = new Uint32Array(256);
-
-  const xMin = Math.floor(dw * 0.15);
-  const xMax = Math.ceil(dw * 0.85);
-  const yMin = Math.floor(dh * 0.12);
-  const yMax = Math.ceil(dh * 0.85);
-  let centerCount = 0;
-
-  for (let y = 0; y < dh; y++) {
-    for (let x = 0; x < dw; x++) {
-      const p = y * dw + x;
-      const o = p * 4;
-      const val = Math.min(255, Math.round(0.12 * d[o] + 0.23 * d[o + 1] + 0.65 * d[o + 2]));
-      gray[p] = val;
-      if (x >= xMin && x < xMax && y >= yMin && y < yMax) {
-        hist[val]++;
-        centerCount++;
-      }
-    }
-  }
-
-  const lowCut = Math.floor(centerCount * 0.03);
-  const highCut = Math.floor(centerCount * 0.96);
-  let acc = 0;
-  let minVal = 0;
-  let maxVal = 255;
-  for (let i = 0; i < 256; i++) {
-    acc += hist[i];
-    if (acc >= lowCut) {
-      minVal = i;
-      break;
-    }
-  }
-  acc = 0;
-  for (let i = 0; i < 256; i++) {
-    acc += hist[i];
-    if (acc >= highCut) {
-      maxVal = i;
-      break;
-    }
-  }
-  const range = Math.max(30, maxVal - minVal);
-  for (let p = 0; p < len; p++) {
-    const norm = ((gray[p] - minVal) * 255) / range;
-    const v = norm < 0 ? 0 : norm > 255 ? 255 : Math.round(norm);
-    const o = p * 4;
-    d[o] = v;
-    d[o + 1] = v;
-    d[o + 2] = v;
-    d[o + 3] = 255;
-  }
-
-  ctx.putImageData(imgData, 0, 0);
-  return c.toDataURL('image/jpeg', 0.84);
-}
-
-/**
- * Pra-proses 2 (Adaptive Thresholding Lokal berbasis Integral Image):
- * - Ambang batas (diff 20..50) membersihkan gelombang biru, goresan plastik, dan grain kamera HP
- *   menjadi putih bersih (#FFF) sambil mempertahankan tinta NIK tetap hitam pekat (#000).
- */
-function buildAdaptiveOcrDataUrl(sourceCanvas, cropRect = null, targetWidth = 1050) {
-  const sx = cropRect ? Math.max(0, Math.round(cropRect.x)) : 0;
-  const sy = cropRect ? Math.max(0, Math.round(cropRect.y)) : 0;
-  const sw = cropRect ? Math.min(sourceCanvas.width - sx, Math.round(cropRect.w)) : sourceCanvas.width;
-  const sh = cropRect ? Math.min(sourceCanvas.height - sy, Math.round(cropRect.h)) : sourceCanvas.height;
-
-  if (sw < 20 || sh < 20) return null;
-
-  const scale = targetWidth / sw;
-  const dw = Math.min(1400, Math.max(Math.min(sw, targetWidth), Math.round(sw * Math.min(2.2, Math.max(0.7, scale)))));
-  const dh = Math.round((sh / sw) * dw);
-
-  const c = document.createElement('canvas');
-  c.width = dw;
-  c.height = dh;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, dw, dh);
-
-  const imgData = ctx.getImageData(0, 0, dw, dh);
-  const d = imgData.data;
-  const len = dw * dh;
-  const gray = new Uint8Array(len);
-
-  for (let i = 0, p = 0; i < d.length; i += 4, p++) {
-    gray[p] = Math.min(255, Math.round(0.12 * d[i] + 0.23 * d[i + 1] + 0.65 * d[i + 2]));
-  }
-
-  const stride = dw + 1;
-  const integral = new Float64Array(stride * (dh + 1));
-  for (let y = 0; y < dh; y++) {
-    let rowSum = 0;
-    const rowOff = (y + 1) * stride;
-    const prevOff = y * stride;
-    const gOff = y * dw;
-    for (let x = 0; x < dw; x++) {
-      rowSum += gray[gOff + x];
-      integral[rowOff + x + 1] = integral[prevOff + x + 1] + rowSum;
-    }
-  }
-
-  const r = Math.max(14, Math.min(36, Math.round(dw / 36)));
-  for (let y = 0; y < dh; y++) {
-    const y1 = Math.max(0, y - r);
-    const y2 = Math.min(dh - 1, y + r);
-    const iY1 = y1 * stride;
-    const iY2 = (y2 + 1) * stride;
-    for (let x = 0; x < dw; x++) {
-      const x1 = Math.max(0, x - r);
-      const x2 = Math.min(dw - 1, x + r);
-      const area = (x2 - x1 + 1) * (y2 - y1 + 1);
-      const sum =
-        integral[iY2 + x2 + 1] -
-        integral[iY1 + x2 + 1] -
-        integral[iY2 + x1] +
-        integral[iY1 + x1];
-      const localMean = sum / area;
-      const p = y * dw + x;
-      const diff = localMean - gray[p];
-      let v;
-      if (diff <= 18) {
-        v = 255;
-      } else if (diff >= 48) {
-        v = 0;
-      } else {
-        v = Math.round(255 - ((diff - 18) / 30) * 255);
-      }
-      const o = p * 4;
-      d[o] = v;
-      d[o + 1] = v;
-      d[o + 2] = v;
-      d[o + 3] = 255;
-    }
-  }
-
-  ctx.putImageData(imgData, 0, 0);
-  return c.toDataURL('image/jpeg', 0.82);
-}
-
-/**
- * Siapkan gambar warna bersih (untuk disimpan) + paket gambar ringan khusus OCR
- * (total payload < 280KB agar cepat dan aman di balik reverse proxy).
+ * Siapkan gambar warna bersih untuk disimpan & ditampilkan (langsung resize ke max 1280px
+ * agar ringan dan aman dari batas memori canvas di iOS Safari).
  */
 function preparePhotoBundle(sourceDrawable, srcW, srcH, maxDim = 1280) {
   let w = srcW || sourceDrawable.width;
@@ -243,7 +74,6 @@ function preparePhotoBundle(sourceDrawable, srcW, srcH, maxDim = 1280) {
     h = Math.round(h * ratio);
   }
 
-  // Gambar langsung ke ukuran target (menghindari alokasi canvas 12MP-48MP yang gagal di iOS Safari)
   const cleanCanvas = document.createElement('canvas');
   cleanCanvas.width = w;
   cleanCanvas.height = h;
@@ -257,29 +87,7 @@ function preparePhotoBundle(sourceDrawable, srcW, srcH, maxDim = 1280) {
   const sharpness = measureSharpness(cleanCanvas);
   const displayDataUrl = cleanCanvas.toDataURL('image/jpeg', 0.85);
 
-  // Versi warna ringkas (maks 1000px) untuk fallback OCR
-  const ocrBaseW = Math.min(1000, w);
-  const ocrBaseH = Math.round((h / w) * ocrBaseW);
-  const ocrBaseCanvas = document.createElement('canvas');
-  ocrBaseCanvas.width = ocrBaseW;
-  ocrBaseCanvas.height = ocrBaseH;
-  const bCtx = ocrBaseCanvas.getContext('2d');
-  bCtx.imageSmoothingEnabled = true;
-  bCtx.imageSmoothingQuality = 'high';
-  bCtx.drawImage(cleanCanvas, 0, 0, ocrBaseW, ocrBaseH);
-  const ocrBaseImage = ocrBaseCanvas.toDataURL('image/jpeg', 0.82);
-
-  // Pass 1: Blue-channel clean grayscale (center-weighted contrast)
-  const ocrImage = buildBlueGrayOcrDataUrl(cleanCanvas, 1100);
-
-  // Pass 2 & 3: Adaptive threshold khusus area atas KTP (termasuk foto portrait maupun handheld)
-  const stripRect =
-    w >= h
-      ? { x: w * 0.02, y: h * 0.06, w: w * 0.96, h: h * 0.56 }
-      : { x: w * 0.02, y: h * 0.1, w: w * 0.96, h: h * 0.65 };
-  const nikStripImage = buildAdaptiveOcrDataUrl(cleanCanvas, stripRect, 1050);
-
-  return { displayDataUrl, ocrBaseImage, ocrImage, nikStripImage, sharpness };
+  return { displayDataUrl, sharpness };
 }
 
 function loadImageFileToBundle(file) {
@@ -309,15 +117,13 @@ function loadImageFileToBundle(file) {
 export default function IdentityPhotoCapture({
   value,
   onChange,
-  onNikDetected,
   label,
   required = true
 }) {
   const { t } = useI18n();
   const { alert: customAlert } = useDialog();
   const [preview, setPreview] = useState(value || '');
-  const [ocrLoading, setOcrLoading] = useState(false);
-  const [ocrStatus, setOcrStatus] = useState(null);
+  const [photoSaved, setPhotoSaved] = useState(false);
   const [blurWarning, setBlurWarning] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturing, setCapturing] = useState(false);
@@ -602,58 +408,11 @@ export default function IdentityPhotoCapture({
     }
   };
 
-  const handleNewPhotoBundle = async (bundle) => {
+  const handleNewPhotoBundle = (bundle) => {
     setPreview(bundle.displayDataUrl);
     onChange(bundle.displayDataUrl);
-    setOcrStatus(null);
+    setPhotoSaved(true);
     setBlurWarning(bundle.sharpness < 42);
-    setOcrLoading(true);
-
-    try {
-      let res = null;
-      try {
-        res = await endpoints.ocrId(bundle.ocrBaseImage || bundle.displayDataUrl, {
-          ocrImage: bundle.ocrImage,
-          nikStripImage: bundle.nikStripImage
-        });
-      } catch (firstErr) {
-        console.warn('[OCR Client] Percobaan 1 gagal, mencoba payload ringan...', firstErr?.response?.status || firstErr?.message);
-        res = await endpoints.ocrId(bundle.ocrImage || bundle.ocrBaseImage || bundle.displayDataUrl);
-      }
-
-      if (res && res.nik) {
-        setOcrStatus({
-          type: 'success',
-          msg: res.nik,
-          nik: res.nik
-        });
-        if (onNikDetected) {
-          onNikDetected(res.nik);
-        }
-      } else {
-        setOcrStatus({
-          type: 'warn',
-          msg:
-            bundle.sharpness < 42
-              ? t(
-                  'register.ocr_blur_warn',
-                  'Foto terdeteksi agak buram sehingga NIK belum terbaca. Silakan Foto Ulang dari jarak ±20 cm atau ketik nomor identitas secara manual.'
-                )
-              : t(
-                  'register.ocr_warn',
-                  'Foto berhasil disimpan. Silakan periksa dan ketik nomor identitas Anda secara manual.'
-                )
-        });
-      }
-    } catch (err) {
-      console.warn('[OCR Client error]', err?.response?.status || err?.message);
-      setOcrStatus({
-        type: 'warn',
-        msg: t('register.ocr_warn', 'Foto berhasil disimpan. Silakan periksa dan ketik nomor identitas Anda secara manual.')
-      });
-    } finally {
-      setOcrLoading(false);
-    }
   };
 
   const onFileChange = async (e) => {
@@ -676,7 +435,7 @@ export default function IdentityPhotoCapture({
   const removePhoto = () => {
     setPreview('');
     onChange('');
-    setOcrStatus(null);
+    setPhotoSaved(false);
     setBlurWarning(false);
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
@@ -748,37 +507,27 @@ export default function IdentityPhotoCapture({
             />
           </div>
 
-          {ocrLoading && (
-            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-brand-50 dark:bg-brand-950/40 border border-brand-200 dark:border-brand-900 text-xs text-brand-700 dark:text-brand-300 animate-pulse font-medium">
-              <Loader2 size={16} className="animate-spin text-brand-600 dark:text-brand-400 shrink-0" />
-              <span>{t('register.ocr_scanning', 'Memindai dan membaca NIK dari foto KTP secara otomatis...')}</span>
-            </div>
-          )}
-
-          {!ocrLoading && ocrStatus?.type === 'success' && (
+          {photoSaved && (
             <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-300">
               <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
-              <div className="leading-tight">
-                <span className="font-bold">{t('register.ocr_success', 'NIK Terbaca Otomatis:')}</span>{' '}
-                <span className="font-mono font-bold tracking-wider">{ocrStatus.nik}</span>
-                <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">
-                  {t('register.ocr_success_hint', 'Nomor telah otomatis diisikan ke kolom No. Identitas di bawah. Silakan verifikasi/koreksi bila perlu.')}
-                </p>
-              </div>
+              <span className="text-[11.5px] leading-tight">
+                {t(
+                  'register.photo_saved',
+                  'Foto berhasil disimpan. Silakan isi nomor identitas Anda pada kolom di bawah.'
+                )}
+              </span>
             </div>
           )}
 
-          {!ocrLoading && blurWarning && ocrStatus?.type === 'success' && (
+          {blurWarning && (
             <div className="flex items-start gap-2 px-3 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-300">
               <AlertCircle size={14} className="text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-              <span>Foto sedikit kurang tajam — pastikan angka NIK di atas sudah sesuai dengan KTP fisik.</span>
-            </div>
-          )}
-
-          {!ocrLoading && ocrStatus?.type === 'warn' && (
-            <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
-              <AlertCircle size={16} className="text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" />
-              <span className="text-[11.5px] leading-tight">{ocrStatus.msg}</span>
+              <span>
+                {t(
+                  'register.photo_blur_warn',
+                  'Foto terlihat agak buram — disarankan Foto Ulang agar identitas terbaca jelas.'
+                )}
+              </span>
             </div>
           )}
 
