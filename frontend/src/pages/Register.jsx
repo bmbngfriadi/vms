@@ -402,20 +402,29 @@ export default function Register() {
               </p>
             </div>
 
-            <div className="mt-6">
-              <button
-                type="button"
-                onClick={() => {
-                  setResult(null);
-                  setForm(EMPTY);
-                  setReturningVisitor(null);
-                  setUseExistingPhoto(false);
-                }}
-                className="btn-secondary w-full py-3 sm:py-2.5 text-xs sm:text-sm font-bold rounded-xl shadow-xs flex items-center justify-center gap-2"
-              >
-                <span>← {t('register.btn_register_another', 'Daftarkan Tamu Lain')}</span>
-              </button>
-            </div>
+            {(form.destinationArea === 'PLANT_WORK' || result.requiresInduction || result.destinationArea === 'PLANT_WORK') && (
+              <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-3.5 text-left">
+                <div className="flex items-start gap-2.5">
+                  <ShieldAlert size={18} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <div className="text-xs font-extrabold uppercase tracking-wide text-red-800 dark:text-red-200">
+                      {t('register.induction_required_title', 'Wajib Safety Induction K3 (Tim SHE)')}
+                    </div>
+                    <p className="text-[11px] sm:text-xs text-red-700 dark:text-red-300 leading-relaxed">
+                      {t(
+                        'register.induction_required_desc',
+                        'Karena Anda akan melakukan pekerjaan di area pabrik/lapangan, Anda WAJIB melaksanakan Safety Induction K3 oleh Tim SHE terlebih dahulu. Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.'
+                      )}
+                    </p>
+                    {form.workDescription && (
+                      <p className="text-[11px] font-semibold text-red-900 dark:text-red-200 pt-1 border-t border-red-200/70 dark:border-red-800/50">
+                        {t('register.work_plan_label', 'Rencana Pekerjaan')}: {form.workDescription}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
