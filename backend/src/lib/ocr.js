@@ -84,51 +84,63 @@ export function scoreNikCandidate(nik) {
 
 /**
  * Normalisasi dan ekstraksi Nomor Identitas (NIK KTP 16-digit, SIM, atau Paspor)
- * dari teks hasil OCR dengan toleransi spasi & kesalahan optik huruf-angka.
+ * dari teks hasil OCR dengan toleransi spasi, tanda baca, & kesalahan optik huruf-angka.
  */
 export function parseIdentityNumber(text) {
   if (!text || typeof text !== 'string') return null;
 
   const candidates = [];
+  const DIGIT_LIKE_CHAR = '[0-9OoDQlI|!\\]\\[iZzASs\\$GbTBgq]';
 
-  // 1. Cari di baris yang mengandung label NIK (mengizinkan spasi/tanda baca di antara 16 digit)
-  const lines = text.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    if (/(?:N\s*[I1l|]\s*K|N1K)/i.test(line)) {
-      const afterLabel = line.replace(/^.*?(?:N\s*[I1l|]\s*K|N1K)\s*[:;.\-=]?\s*/i, '');
-      const combined = `${afterLabel} ${lines[i + 1] || ''}`;
-      const m = combined.match(/([0-9OoDQlI|!\]\[iZzASsGbTBgq\s\-]{16,24})/);
-      if (m) {
-        const digits = fixOcrDigits(m[1]);
-        if (digits.length >= 16) {
-          for (let start = 0; start <= digits.length - 16; start++) {
-            const sub = digits.slice(start, start + 16);
-            const sc = scoreNikCandidate(sub);
-            if (sc > 0) candidates.push({ number: sub, type: 'KTP', score: sc + 25 });
-          }
-        }
-      }
-    }
-  }
+  const pushNikCandidates = (rawToken, bonus = 0) => {
+    if (!rawToken) return;
+    // Pastikan token memang dominan angka (minimal 10 digit asli) agar teks biasa tidak salah dikonversi
+    const rawDigitCount = (rawToken.match(/[0-9]/g) || []).length;
+    if (rawDigitCount < 10) return;
 
-  // 2. Cari urutan 16 digit di seluruh teks (termasuk yang terpecah spasi seperti "2171 0406 1296 0001")
-  const spacedMatches = text.matchAll(/([0-9OoDQlI|!ZzSsBbGg](?:[\s\-]?[0-9OoDQlI|!ZzSsBbGg]){15,17})/g);
-  for (const match of spacedMatches) {
-    const digits = fixOcrDigits(match[1]);
+    const digits = fixOcrDigits(rawToken);
     if (digits.length === 16) {
       const sc = scoreNikCandidate(digits);
-      if (sc > 0) candidates.push({ number: digits, type: 'KTP', score: sc });
-    } else if (digits.length > 16 && digits.length <= 18) {
+      if (sc > 0) candidates.push({ number: digits, type: 'KTP', score: sc + bonus });
+    } else if (digits.length > 16 && digits.length <= 20) {
       for (let start = 0; start <= digits.length - 16; start++) {
         const sub = digits.slice(start, start + 16);
         const sc = scoreNikCandidate(sub);
-        if (sc > 0) candidates.push({ number: sub, type: 'KTP', score: sc - 5 });
+        if (sc > 0) candidates.push({ number: sub, type: 'KTP', score: sc + bonus - 5 });
+      }
+    }
+  };
+
+  // 1. Cari di baris yang mengandung label NIK (termasuk variasi salah baca OCR: N1K, NlK, HIK, WIK, MK)
+  const lines = text.split(/\r?\n/);
+  const nikLineRe = /(?:[NHWM]\s*[I1l!|]\s*[KR]|N1K|MK\s*[:;.\-=])/i;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (nikLineRe.test(line)) {
+      const afterLabel = line.replace(/^.*?(?:[NHWM]\s*[I1l!|]\s*[KR]|N1K|MK)\s*[:;.\-=]?\s*/i, '');
+      const combined = `${afterLabel} ${lines[i + 1] || ''}`;
+      const re = new RegExp(`(${DIGIT_LIKE_CHAR}(?:[\\s\\-.,:;'_]*${DIGIT_LIKE_CHAR}){14,19})`, 'g');
+      for (const m of combined.matchAll(re)) {
+        pushNikCandidates(m[1], 25);
       }
     }
   }
 
-  // 3. Pilih kandidat NIK dengan skor validasi struktur tertinggi
+  // 2. Cari urutan 16 digit di seluruh teks (mengizinkan spasi, strip, titik, atau tanda baca OCR)
+  const globalRe = new RegExp(`(${DIGIT_LIKE_CHAR}(?:[\\s\\-.,:;'_]{0,2}${DIGIT_LIKE_CHAR}){15,19})`, 'g');
+  for (const match of text.matchAll(globalRe)) {
+    pushNikCandidates(match[1], 0);
+  }
+
+  // 3. Fallback per baris: jika satu baris memiliki >= 14 digit tersebar (mis. spasi lebar antar blok angka)
+  for (const line of lines) {
+    const onlyDigits = line.replace(/\D/g, '');
+    if (onlyDigits.length >= 16 && onlyDigits.length <= 20) {
+      pushNikCandidates(onlyDigits, -2);
+    }
+  }
+
+  // 4. Pilih kandidat NIK dengan skor validasi struktur tertinggi
   if (candidates.length > 0) {
     candidates.sort((a, b) => b.score - a.score);
     const best = candidates[0];
@@ -137,11 +149,11 @@ export function parseIdentityNumber(text) {
     }
   }
 
-  // 4. Deteksi Paspor (1 huruf + 7-8 digit angka, misal A1234567 atau C12345678)
+  // 5. Deteksi Paspor (1 huruf + 7-8 digit angka, misal A1234567 atau C12345678)
   const mPassport = text.match(/\b([A-Z][0-9]{7,8})\b/i);
   if (mPassport) return { number: mPassport[1].toUpperCase(), type: 'PASSPORT', score: 60 };
 
-  // 5. Deteksi SIM (12-14 digit angka, boleh dipisah strip/spasi)
+  // 6. Deteksi SIM (12-14 digit angka, boleh dipisah strip/spasi)
   const mSim = text.match(/\b([0-9]{4}[\s\-]?[0-9]{4}[\s\-]?[0-9]{4,6})\b/);
   if (mSim) {
     const simDigits = mSim[1].replace(/\D/g, '');
@@ -150,7 +162,7 @@ export function parseIdentityNumber(text) {
     }
   }
 
-  if (candidates.length > 0) {
+  if (candidates.length > 0 && candidates[0].score >= 35) {
     return { number: candidates[0].number, type: 'KTP', score: candidates[0].score };
   }
 
@@ -242,6 +254,24 @@ export async function recognizeIdentityImage(imageData, options = {}) {
       if (stripBuf) {
         const rStrip = await runRecognize(worker, stripBuf, '6');
         consider(parseIdentityNumber(rStrip.text), rStrip.text);
+        if (best?.type === 'KTP' && best.score >= 95) {
+          console.log(`[OCR] Pass 3 (strip) OK: ${best.number} (${Date.now() - t0}ms)`);
+          return {
+            success: true,
+            nik: best.number,
+            idType: best.type,
+            rawText: rawTextSample.slice(0, 500)
+          };
+        }
+      }
+
+      // Pass 4: Fallback PSM 11 (sparse text — efektif untuk kartu KTP dipegang tangan / latar ramai / sedikit miring)
+      if (!best || (best.type === 'KTP' && best.score < 70)) {
+        const fallbackBuf = enhancedBuf || origBuf;
+        if (fallbackBuf) {
+          const rSparse = await runRecognize(worker, fallbackBuf, '11');
+          consider(parseIdentityNumber(rSparse.text), rSparse.text);
+        }
       }
 
       console.log(
