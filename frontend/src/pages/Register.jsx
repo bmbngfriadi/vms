@@ -103,12 +103,21 @@ export default function Register() {
         if (res?.found && res?.visitor?.identityPhoto) {
           setReturningVisitor(res.visitor);
           setUseExistingPhoto(true);
-          setForm((curr) => ({
-            ...curr,
-            identityPhoto: res.visitor.identityPhoto,
-            identityNumber: curr.identityNumber || res.visitor.identityNumber || '',
-            company: curr.company || res.visitor.company || ''
-          }));
+          setForm((curr) => {
+            const nextIdNum = curr.identityNumber || res.visitor.identityNumber || '';
+            const names = [...(curr.guestNames || [emptyGuestEntry()])];
+            if (typeof names[0] === 'object' && names[0]) {
+              names[0] = { ...names[0], identityNumber: nextIdNum };
+            }
+            return {
+              ...curr,
+              email: curr.email || res.visitor.email || '',
+              identityPhoto: res.visitor.identityPhoto,
+              identityNumber: nextIdNum,
+              company: curr.company || res.visitor.company || '',
+              guestNames: names
+            };
+          });
         } else {
           // Jika nama atau nomor WA tidak cocok dengan database
           if (returningVisitor) {
@@ -627,8 +636,10 @@ export default function Register() {
                               setUseExistingPhoto(true);
                               setForm((curr) => ({
                                 ...curr,
+                                email: curr.email || returningVisitor.email || '',
                                 identityPhoto: returningVisitor.identityPhoto,
-                                identityNumber: curr.identityNumber || returningVisitor.identityNumber || ''
+                                identityNumber: curr.identityNumber || returningVisitor.identityNumber || '',
+                                company: curr.company || returningVisitor.company || ''
                               }));
                             }}
                             className="text-brand-600 dark:text-brand-400 font-bold hover:underline"
