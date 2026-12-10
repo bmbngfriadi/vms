@@ -182,7 +182,7 @@ export default function Login() {
             title="Ganti Bahasa (ID / EN)"
           >
             <Globe size={14} />
-            <span className="font-bold">{lang === 'id' ? 'ID' : 'EN'}</span>
+            <span className="font-bold">{lang === 'id' ? 'ID' : lang === 'en' ? 'EN' : 'ZH'}</span>
           </button>
 
           <button

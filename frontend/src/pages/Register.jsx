@@ -437,7 +437,7 @@ export default function Register() {
               type="button"
               onClick={toggleLang}
               className="btn-ghost text-xs px-2 py-1.5 sm:px-2.5 rounded-lg flex items-center gap-1"
-              title={lang === 'id' ? 'Switch to English' : 'Ganti ke Bahasa Indonesia'}
+              title="Ganti Bahasa (ID / EN / ZH)"
             >
               <Globe size={13} className="shrink-0" />
               <span className="font-bold text-[11px] sm:text-xs">{lang.toUpperCase()}</span>

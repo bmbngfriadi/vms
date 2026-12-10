@@ -1,7 +1,10 @@
 /**
- * Kamus terjemahan lengkap Bahasa Indonesia -> Bahasa Inggris (natural & akurat)
+ * Kamus terjemahan lengkap Bahasa Indonesia -> Bahasa Inggris & Bahasa Mandarin (中文)
  * untuk seluruh halaman, modal, dialog, tabel, placeholder, dan pesan sistem VMS.
  */
+import { EXACT_ID_TO_ZH, PATTERN_ID_TO_ZH } from './translations_zh.js';
+
+export { EXACT_ID_TO_ZH, PATTERN_ID_TO_ZH };
 
 export const EXACT_ID_TO_EN = {
   // === Branding & Navigation / Shell ===
@@ -48,7 +51,8 @@ export const EXACT_ID_TO_EN = {
   'buka halaman profil & ganti password': 'Open Profile & Change Password',
   'buka profil': 'Open Profile',
   'buka profil saya': 'Open My Profile',
-  'ganti bahasa (id / en)': 'Switch Language (ID / EN)',
+  'ganti bahasa (id / en)': 'Switch Language (ID / EN / ZH)',
+  'ganti bahasa (id / en / zh)': 'Switch Language (ID / EN / ZH)',
 
   // === Login & Auth ===
   'platform operasional gerbang industri untuk pendaftaran tamu, validasi security, dan pemantauan kunjungan pabrik secara terpadu dan aman.':
@@ -284,6 +288,7 @@ export const EXACT_ID_TO_EN = {
   // === Reports ===
   'semua': 'All',
   'menunggu validasi': 'Pending Validation',
+  'menunggu induction': 'Waiting Induction',
   'di dalam pabrik': 'Inside Plant',
   'selesai': 'Completed',
   'ditolak': 'Rejected',
@@ -440,7 +445,7 @@ export const PATTERN_ID_TO_EN = [
   [/^Rekan Rombongan\s+\((\d+)\/(\d+)\)$/i, 'Group Companion ($1/$2)']
 ];
 
-export function translatePhraseIdToEn(raw) {
+function translateWithMap(raw, exactMap, patternList) {
   if (!raw || typeof raw !== 'string') return raw;
   const trimmed = raw.trim();
   if (!trimmed) return raw;
@@ -448,10 +453,10 @@ export function translatePhraseIdToEn(raw) {
   const lower = trimmed.toLowerCase();
   let translated = null;
 
-  if (EXACT_ID_TO_EN[lower]) {
-    translated = EXACT_ID_TO_EN[lower];
+  if (exactMap[lower]) {
+    translated = exactMap[lower];
   } else {
-    for (const [regex, replacement] of PATTERN_ID_TO_EN) {
+    for (const [regex, replacement] of patternList) {
       if (regex.test(trimmed)) {
         translated = trimmed.replace(regex, replacement);
         break;
@@ -465,4 +470,18 @@ export function translatePhraseIdToEn(raw) {
   const lead = raw.match(/^\s*/)?.[0] || '';
   const trail = raw.match(/\s*$/)?.[0] || '';
   return `${lead}${translated}${trail}`;
+}
+
+export function translatePhraseIdToEn(raw) {
+  return translateWithMap(raw, EXACT_ID_TO_EN, PATTERN_ID_TO_EN);
+}
+
+export function translatePhraseIdToZh(raw) {
+  return translateWithMap(raw, EXACT_ID_TO_ZH, PATTERN_ID_TO_ZH);
+}
+
+export function translatePhrase(raw, lang) {
+  if (lang === 'en') return translatePhraseIdToEn(raw);
+  if (lang === 'zh') return translatePhraseIdToZh(raw);
+  return raw;
 }

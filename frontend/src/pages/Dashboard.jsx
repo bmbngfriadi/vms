@@ -150,7 +150,7 @@ export default function Dashboard() {
                   style={{ height: `${t.count > 0 ? Math.max(6, (t.count / maxTrend) * 110) : 4}px` }}
                 />
                 <div className="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  {t.date.toLocaleDateString(lang === 'en' ? 'en-US' : 'id-ID', { day: '2-digit', month: 'short' })}
+                  {t.date.toLocaleDateString(lang === 'en' ? 'en-US' : lang === 'zh' ? 'zh-CN' : 'id-ID', { day: '2-digit', month: 'short' })}
                 </div>
               </div>
             ))}
@@ -215,7 +215,7 @@ export default function Dashboard() {
                   <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">
                     {v.visitNumber}
                   </span>
-                  <StatusBadge status={v.status} />
+                  <StatusBadge status={v.status} visit={v} />
                 </div>
 
                 <div>
@@ -290,7 +290,7 @@ export default function Dashboard() {
                   <td className="td text-slate-600 dark:text-slate-400">{v.department?.name || '-'}</td>
                   <td className="td text-slate-600 dark:text-slate-400">{v.picName}</td>
                   <td className="td">
-                    <StatusBadge status={v.status} />
+                    <StatusBadge status={v.status} visit={v} />
                   </td>
                   <td className="td text-slate-600 dark:text-slate-400 font-mono text-xs">
                     {v.checkInAt ? fmtTime(v.checkInAt) : '-'}

@@ -275,7 +275,7 @@ function GuestDetailModal({ visit, onClose, onResendWa, onToggleInduction }) {
                   {visit.visitType || 'WALK_IN'}
                 </span>
               </div>
-              <StatusBadge status={visit.status} />
+              <StatusBadge status={visit.status} visit={visit} />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
@@ -853,7 +853,7 @@ export default function SheInduction() {
 
                 <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100 dark:border-slate-800">
                   <div>
-                    {t('common.status', 'Status')}: <StatusBadge status={v.status} />
+                    {t('common.status', 'Status')}: <StatusBadge status={v.status} visit={v} />
                   </div>
                   {v.checkInAt && <div>{t('common.in', 'Masuk')}: {fmtTime(v.checkInAt)} WIB</div>}
                 </div>
@@ -985,7 +985,7 @@ export default function SheInduction() {
                       </div>
                     </td>
                     <td className="td">
-                      <StatusBadge status={v.status} />
+                      <StatusBadge status={v.status} visit={v} />
                     </td>
                     <td className="td">
                       {isInducted ? (

@@ -127,6 +127,7 @@ export default function Reports() {
               <option value="ALL">Semua</option>
               <option value="WAITING_VALIDATION">Menunggu Validasi</option>
               <option value="APPROVED">Terjadwal</option>
+              <option value="WAITING_INDUCTION">Menunggu Induction</option>
               <option value="CHECKED_IN">Di Dalam Pabrik</option>
               <option value="CHECKED_OUT">Selesai</option>
               <option value="REJECTED">Ditolak</option>
@@ -187,7 +188,7 @@ export default function Reports() {
                   <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">
                     {v.visitNumber}
                   </span>
-                  <StatusBadge status={v.status} />
+                  <StatusBadge status={v.status} visit={v} />
                 </div>
 
                 <div>
@@ -335,7 +336,7 @@ export default function Reports() {
                     <td className="td text-slate-600 dark:text-slate-400">{v.department?.name || '-'}</td>
                     <td className="td text-slate-600 dark:text-slate-400">{v.picName}</td>
                     <td className="td">
-                      <StatusBadge status={v.status} />
+                      <StatusBadge status={v.status} visit={v} />
                     </td>
                     <td className="td text-slate-600 dark:text-slate-400">{v.checkInAt ? fmtTime(v.checkInAt) : '-'}</td>
                     <td className="td text-slate-600 dark:text-slate-400">{v.checkOutAt ? fmtTime(v.checkOutAt) : '-'}</td>

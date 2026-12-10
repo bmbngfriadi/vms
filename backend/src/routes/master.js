@@ -524,10 +524,10 @@ router.get('/departments/template', authenticate, allow(['ADMIN']), async (req, 
     });
 
     const samples = [
-      [1, 'Information Technology', 'IT', 'AKTIF'],
-      [2, 'Human Resources & General Affairs', 'HRGA', 'AKTIF'],
-      [3, 'Finance & Accounting', 'FIN', 'AKTIF'],
-      [4, 'Production & Operation', 'PROD', 'AKTIF']
+      [1, 'IT', 'IT', 'AKTIF'],
+      [2, 'HRGA & Supporting', 'HRGA', 'AKTIF'],
+      [3, 'Finance & Accounting', 'FINANCE', 'AKTIF'],
+      [4, 'Production', 'PRODUCTION', 'AKTIF']
     ];
 
     samples.forEach((row, rIdx) => {

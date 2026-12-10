@@ -15,6 +15,7 @@ const STATUSES = [
   ['ALL', 'Semua Status'],
   ['WAITING_VALIDATION', 'Menunggu Validasi'],
   ['APPROVED', 'Terjadwal'],
+  ['WAITING_INDUCTION', 'Menunggu Induction'],
   ['CHECKED_IN', 'Di Dalam Pabrik'],
   ['CHECKED_OUT', 'Selesai'],
   ['REJECTED', 'Ditolak'],
@@ -198,7 +199,7 @@ export default function Visits() {
                       {t(`type.${v.visitType}`, TYPE_LABEL[v.visitType] || v.visitType)}
                     </span>
                   </div>
-                  <StatusBadge status={v.status} />
+                  <StatusBadge status={v.status} visit={v} />
                 </div>
 
                 {/* Info Tamu */}
@@ -365,7 +366,7 @@ export default function Visits() {
                       {t(`type.${v.visitType}`, TYPE_LABEL[v.visitType] || v.visitType)}
                     </td>
                     <td className="td">
-                      <StatusBadge status={v.status} />
+                      <StatusBadge status={v.status} visit={v} />
                     </td>
                     <td className="td text-slate-600 dark:text-slate-400 font-mono text-xs whitespace-nowrap">
                       {fmtDate(v.checkInAt || v.scheduledDate || v.createdAt)}
@@ -517,7 +518,7 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, on
     <Modal title="Detail Kunjungan" onClose={onClose}>
       <div className="space-y-2.5 text-sm">
         <Row label="No. Kunjungan" value={visit.visitNumber} mono />
-        <Row label="Status" value={<StatusBadge status={visit.status} />} />
+        <Row label="Status" value={<StatusBadge status={visit.status} visit={visit} />} />
         <Row label="Tipe" value={t(`type.${visit.visitType}`, TYPE_LABEL[visit.visitType] || visit.visitType)} />
         <div className="h-px bg-slate-100 dark:bg-slate-800 my-3" />
         <Row label="Nama Tamu" value={visit.visitorName} />

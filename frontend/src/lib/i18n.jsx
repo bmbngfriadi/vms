@@ -1,5 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { EXACT_ID_TO_EN, translatePhraseIdToEn } from './translations.js';
+import {
+  EXACT_ID_TO_EN,
+  EXACT_ID_TO_ZH,
+  translatePhraseIdToEn,
+  translatePhraseIdToZh,
+  translatePhrase
+} from './translations.js';
 
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE']);
 const ATTRS_TO_TRANSLATE = ['placeholder', 'title', 'aria-label'];
@@ -23,27 +29,36 @@ function applyDomTranslation(root, lang) {
     const parent = node.parentElement;
     if (shouldSkipElement(parent)) continue;
 
-    if (lang === 'en') {
+    if (lang !== 'id') {
       const current = node.nodeValue || '';
       if (!current.trim()) continue;
       // Simpan teks asli ID sebelum diterjemahkan (atau perbarui jika React mengganti konten)
       let orig = originalTextMap.get(node);
       if (orig === undefined) {
-        const next = translatePhraseIdToEn(current);
+        const next = translatePhrase(current, lang);
         if (next !== current) {
           originalTextMap.set(node, current);
           node.nodeValue = next;
         }
       } else {
-        const expectedEn = translatePhraseIdToEn(orig);
-        if (current !== expectedEn) {
-          // React baru saja memperbarui node ini dengan teks baru
-          const next = translatePhraseIdToEn(current);
-          if (next !== current) {
-            originalTextMap.set(node, current);
-            node.nodeValue = next;
+        const expected = translatePhrase(orig, lang);
+        if (current !== expected) {
+          // Cek apakah teks saat ini merupakan terjemahan bahasa lain dari orig (user baru ganti bahasa)
+          const isPrevLangTranslation =
+            current === translatePhraseIdToEn(orig) ||
+            current === translatePhraseIdToZh(orig) ||
+            current === orig;
+          if (isPrevLangTranslation) {
+            node.nodeValue = expected;
           } else {
-            originalTextMap.delete(node);
+            // React baru saja memperbarui node ini dengan teks baru
+            const next = translatePhrase(current, lang);
+            if (next !== current) {
+              originalTextMap.set(node, current);
+              node.nodeValue = next;
+            } else {
+              originalTextMap.delete(node);
+            }
           }
         }
       }
@@ -65,24 +80,32 @@ function applyDomTranslation(root, lang) {
     for (const attr of ATTRS_TO_TRANSLATE) {
       if (!el.hasAttribute(attr)) continue;
       const val = el.getAttribute(attr) || '';
-      if (lang === 'en') {
+      if (lang !== 'id') {
         if (!saved) saved = {};
         if (saved[attr] === undefined) {
-          const next = translatePhraseIdToEn(val);
+          const next = translatePhrase(val, lang);
           if (next !== val) {
             saved[attr] = val;
             originalAttrMap.set(el, saved);
             el.setAttribute(attr, next);
           }
         } else {
-          const expectedEn = translatePhraseIdToEn(saved[attr]);
-          if (val !== expectedEn) {
-            const next = translatePhraseIdToEn(val);
-            if (next !== val) {
-              saved[attr] = val;
-              el.setAttribute(attr, next);
+          const expected = translatePhrase(saved[attr], lang);
+          if (val !== expected) {
+            const isPrevLangTranslation =
+              val === translatePhraseIdToEn(saved[attr]) ||
+              val === translatePhraseIdToZh(saved[attr]) ||
+              val === saved[attr];
+            if (isPrevLangTranslation) {
+              el.setAttribute(attr, expected);
             } else {
-              delete saved[attr];
+              const next = translatePhrase(val, lang);
+              if (next !== val) {
+                saved[attr] = val;
+                el.setAttribute(attr, next);
+              } else {
+                delete saved[attr];
+              }
             }
           }
         }
@@ -247,6 +270,7 @@ const DICTIONARY = {
 
     // Statuses
     'status.WAITING_VALIDATION': 'Menunggu Validasi',
+    'status.WAITING_INDUCTION': 'Menunggu Induction',
     'status.APPROVED': 'Terjadwal',
     'status.CHECKED_IN': 'Di Dalam Pabrik',
     'status.CHECKED_OUT': 'Selesai',
@@ -561,6 +585,7 @@ const DICTIONARY = {
 
     // Statuses
     'status.WAITING_VALIDATION': 'Waiting Validation',
+    'status.WAITING_INDUCTION': 'Waiting Induction',
     'status.APPROVED': 'Scheduled',
     'status.CHECKED_IN': 'Inside Plant',
     'status.CHECKED_OUT': 'Completed',
@@ -727,6 +752,326 @@ const DICTIONARY = {
     'wa.test_send': 'Send Test Message',
     'wa.logs_title': 'Notification Delivery Logs',
     'wa.recipients_title': 'Management Notification Recipients'
+  },
+  zh: {
+    // Navigation & Shell
+    'nav.dashboard': '仪表盘',
+    'nav.scan': '扫描二维码',
+    'nav.visits': '访客记录',
+    'nav.she_induction': 'SHE 安全培训数据',
+    'nav.she_induction_letter': '生成 HSE 培训介绍信',
+    'nav.reports': '报表',
+    'nav.master': '基础数据',
+    'nav.whatsapp': 'WhatsApp 网关',
+    'nav.features': '功能权限管理',
+    'nav.profile': '我的资料',
+    'nav.profile_short': '资料',
+    'nav.logout': '退出登录',
+    'nav.logout_btn': '退出登录',
+    'nav.register_guest': '访客登记（现场）',
+    'nav.mode_light': '浅色模式',
+    'nav.mode_dark': '深色模式',
+
+    // App Branding
+    'app.title': 'Semen Merah Putih',
+    'app.subtitle': '访客管理系统 · 巴淡厂区',
+    'app.welcome': '欢迎',
+    'app.install': '安装应用',
+    'app.install_prompt': '在您的设备上安装 VMS 应用，享受快捷原生体验。',
+
+    // Common Actions
+    'action.save': '保存',
+    'action.cancel': '取消',
+    'action.delete': '删除',
+    'action.edit': '编辑',
+    'action.add': '添加',
+    'action.search': '搜索...',
+    'action.filter': '筛选',
+    'action.export': '下载 Excel 报表 (.xlsx)',
+    'action.close': '关闭',
+    'action.back': '返回',
+    'action.refresh': '刷新',
+    'action.confirm': '确认',
+    'action.apply': '应用',
+    'action.reset': '重置',
+    'action.change_photo': '更换照片',
+    'action.retake_photo': '重新拍照',
+    'action.open_camera': '直接打开相机',
+    'action.choose_file': '从文件 / 相册选择',
+
+    // Modul Data Induction SHE
+    'she.title': 'SHE 安全培训数据',
+    'she.subtitle': '厂区现场作业访客 K3 安全培训核验与监控仪表盘',
+    'she.total_work': '现场作业访客总数',
+    'she.inducted': '已完成培训',
+    'she.pending_induction': '需进行安全培训',
+    'she.active_in_plant': '当前在厂区内',
+    'she.today_work': '今日现场作业访客',
+    'she.waiting_entry': '等待入厂',
+    'she.office_today': '今日办公区访客',
+    'she.headcount_active': '厂区内当前在场人数',
+    'she.waiting_desc': '已预约 / 尚未入厂',
+    'she.office_desc': '无现场作业（无需培训）',
+    'she.tab_active': '在厂区内',
+    'she.tab_pending': '待培训',
+    'she.tab_inducted': '已培训',
+    'she.tab_today': '今日',
+    'she.tab_waiting': '等待入厂',
+    'she.tab_all': '全部记录',
+    'she.col_visit_no': '访问编号',
+    'she.col_guest_team': '访客及随行人员姓名',
+    'she.col_company': '公司',
+    'she.col_pic_dept': '对接人 (PIC) 与部门',
+    'she.col_work_desc': '现场作业说明',
+    'she.col_status': '访客状态',
+    'she.col_induction': 'HSE 安全培训',
+    'she.col_action': '操作',
+    'she.btn_settings': 'SHE 通知设置',
+    'she.btn_mark_inducted': '标记为已培训',
+    'she.btn_mark_pending': '撤回为未培训',
+    'she.btn_inducted_done': '已培训',
+    'she.btn_finish_induction': '完成培训',
+    'she.badge_inducted': '已完成培训',
+    'she.badge_needs_induction': '需要 SHE 安全培训',
+    'she.btn_detail_copy': '详情与复制',
+    'she.btn_send_wa': '发送 WA',
+    'she.btn_detail': '详情',
+
+    // Common Words
+    'common.visitors': '访客',
+    'common.sessions': '次到访',
+    'common.sessions_done': '次已核验',
+    'common.sessions_pending': '次待培训',
+    'common.people': '人',
+    'common.status': '状态',
+    'common.in': '入厂',
+    'common.out': '出厂',
+    'common.today': '今天',
+
+    // Pass & Scan Security
+    'pass.checkin_btn': '确认入厂 (访客进入)',
+    'pass.checkout_btn': '确认出厂 (访客离开)',
+    'pass.area_office': '办公区',
+    'pass.area_plant': '厂区 / 现场作业区',
+    'pass.k3_notice_title': '需要 SHE 安全培训',
+    'pass.k3_notice_desc': '访客计划在厂区作业区域工作。开始作业前请先与 HSE / SHE 团队完成安全培训。',
+    'pass.k3_inducted_title': '已完成安全培训',
+    'pass.k3_inducted_desc': '访客已通过 SHE 团队核验并完成安全培训。',
+
+    // Auth & Login
+    'login.title': '登录系统',
+    'login.subtitle': '请使用已注册的内部账号。',
+    'login.identifier_label': '邮箱 / 用户名 / 手机号',
+    'login.identifier_placeholder': 'name@cemindo.com、用户名或 0812xxxx',
+    'login.password_label': '密码',
+    'login.password_placeholder': '••••••••',
+    'login.btn_submit': '登录系统',
+    'login.submitting': '正在登录...',
+    'login.forgot_password': '忘记您的账号密码？',
+    'login.guest_prompt': '现场来访？点击此处登记 →',
+    'login.tab_all': '智能识别 (全部)',
+    'login.tab_email': '邮箱',
+    'login.tab_username': '用户名',
+    'login.tab_phone': 'WhatsApp 手机',
+
+    // Forgot Password
+    'forgot.title': '重置密码',
+    'forgot.desc': '请输入您注册的邮箱、用户名或 WhatsApp 号码。系统将向您的 WhatsApp 发送 6 位 OTP 验证码。',
+    'forgot.btn_send_otp': '发送 OTP 验证码至 WhatsApp',
+    'forgot.otp_label': '6 位 OTP 验证码',
+    'forgot.otp_placeholder': '123456',
+    'forgot.new_password_label': '新密码（至少 6 位）',
+    'forgot.confirm_password_label': '确认新密码',
+    'forgot.btn_verify_reset': '验证 OTP 并设置新密码',
+    'forgot.back_to_login': '返回登录',
+
+    // Profile Page
+    'profile.title': '个人资料',
+    'profile.subtitle': '管理您的个人账户信息并自主修改密码。',
+    'profile.info_card': '个人信息',
+    'profile.name': '全名',
+    'profile.username': '用户名',
+    'profile.email': '邮箱地址',
+    'profile.phone': 'WhatsApp 号码',
+    'profile.role': '系统角色',
+    'profile.department': '部门',
+    'profile.security_card': '修改密码',
+    'profile.current_password': '当前密码',
+    'profile.new_password': '新密码',
+    'profile.confirm_password': '确认新密码',
+    'profile.btn_update_info': '保存资料更改',
+    'profile.btn_change_password': '更新密码',
+    'profile.active_features': '您当前生效的系统权限',
+
+    // Statuses
+    'status.WAITING_VALIDATION': '等待核验',
+    'status.WAITING_INDUCTION': '等待安全培训',
+    'status.APPROVED': '已预约',
+    'status.CHECKED_IN': '在厂区内',
+    'status.CHECKED_OUT': '已完成',
+    'status.REJECTED': '已拒绝',
+    'status.CANCELLED': '已取消',
+    'type.WALK_IN': '现场来访',
+    'type.PRE_REGISTERED': '预约来访',
+
+    // Form Registration
+    'register.title': '访客登记表',
+    'register.subtitle': '进入厂区前请填写以下信息，安保人员将核验您的到访。',
+    'register.badge': '访客登记',
+    'register.section_guest': '访客信息',
+    'register.section_purpose': '访问目的',
+    'register.section_other': '补充信息',
+    'register.full_name': '全名（与证件一致）*',
+    'register.phone': 'WhatsApp 号码 *',
+    'register.phone_hint': '通行证二维码及通知将发送至此号码。',
+    'register.email': '访客邮箱（选填）',
+    'register.email_hint': '如填写，二维码通行证及访问通知也将发送至该邮箱。',
+    'register.btn_register_another': '登记其他访客',
+    'register.identity_photo': '证件照（身份证 / 驾照 / 护照）*',
+    'register.identity_photo_desc': '需提供清晰的原件证件照片。',
+    'register.identity_number': '证件号码（身份证 / 驾照 / 护照）*',
+    'register.identity_number_hint': '',
+    'register.company': '公司 / 单位 *',
+    'register.company_placeholder': '',
+    'register.identity_placeholder': '',
+    'register.department': '拜访部门 *',
+    'register.pic': '对接人 (PIC) / 被访人 *',
+    'register.purpose': '访问事由 *',
+    'register.purpose_placeholder': '',
+    'register.visitors_count': '来访人数',
+    'register.vehicle_plate': '车牌号',
+    'register.btn_submit': '提交并获取访客二维码',
+    'register.submitting': '正在提交表单…',
+    'register.required_tag': '必填',
+    'register.can_edit': '可修改',
+    'register.photo_btn_camera': '直接打开相机',
+    'register.photo_btn_file': '从文件 / 相册选择',
+    'register.photo_hint': '清晰无模糊的原件证件照。',
+    'register.retake_photo': '重新拍照',
+    'register.change_file': '更换文件',
+    'register.delete_photo': '删除',
+    'register.photo_saved': '照片保存成功，请在下方输入您的证件号码。',
+    'register.photo_blur_warn': '照片略显模糊，建议重拍以确保证件信息清晰可读。',
+    'register.induction_required_title': '必须进行 K3 安全培训（SHE 团队）',
+    'register.induction_required_desc': '因您将进入厂区/现场作业，必须先由 SHE 团队完成 K3 安全培训。在 SHE 团队完成培训前，严禁开始作业。',
+    'register.work_plan_label': '作业内容说明',
+    'register.select_dept_placeholder': '— 选择部门 —',
+    'register.select_pic_placeholder': '— 选择对接人 —',
+    'register.select_dept_first': '— 请先选择部门 —',
+    'register.loading_pic': '正在加载对接人…',
+    'register.no_active_pic': '— 暂无可用对接人 —',
+    'register.no_pic_warning': '该部门暂无在职对接人，请联系安保人员。',
+    'register.success_title': '登记成功',
+    'register.success_subtitle': '请向大门安保人员出示以下二维码。',
+    'register.visit_number_label': '访问编号',
+    'register.success_note': '请保存此二维码并在入厂核验时向安保人员出示。出厂二维码将在安保完成入厂核验后发送，请留意您的 WhatsApp / 邮箱。',
+    'register.btn_open_pass': '打开访客通行证',
+    'camera.modal_title': '请对准身份证 / 护照',
+    'camera.guideline_title': '身份证 / 驾照',
+    'camera.guideline_pos': '保持水平',
+    'camera.guideline_hint': '确保证件号码清晰且无反光',
+    'camera.btn_cancel': '取消',
+    'camera.btn_capture': '拍照',
+    'camera.btn_file': '选择文件',
+    'camera.switch_cam': '切换前后摄像头',
+
+    // Dashboard
+    'dashboard.title': '访客仪表盘',
+    'dashboard.subtitle': '今日访客概览及 Semen Merah Putih — 巴淡厂区运营动态。',
+    'dashboard.today_visitors': '今日访客',
+    'dashboard.overall_visitors': '累计访客总数',
+    'dashboard.inside_plant': '在厂区内',
+    'dashboard.completed_today': '今日已完成',
+    'dashboard.waiting_validation': '等待核验',
+    'dashboard.recent_activity': '近期访问动态',
+    'dashboard.btn_quick_register': '访客预登记',
+    'dashboard.btn_scan': '打开二维码扫描',
+    'dashboard.trend_7d': '近 7 天访客趋势',
+    'dashboard.by_department': '各部门访客统计',
+    'dashboard.empty_dept': '今日暂无访客。',
+
+    // Visits Page
+    'visits.title': '访客记录',
+    'visits.subtitle': '所有现场来访与预约访客记录。',
+    'visits.btn_preregister': '新建预约 (Pre-Reg)',
+    'visits.search_placeholder': '搜索姓名、日期、访客证号、访问编号...',
+    'visits.filter_all_status': '全部状态',
+    'visits.filter_reset': '重置筛选',
+    'visits.col_number': '访问编号',
+    'visits.col_visitor': '访客',
+    'visits.col_dept': '部门',
+    'visits.col_pic': '对接人',
+    'visits.col_type': '类型',
+    'visits.col_status': '状态',
+    'visits.col_date': '日期',
+    'visits.col_in': '入厂',
+    'visits.col_out': '出厂',
+    'visits.col_action': '操作',
+    'visits.btn_validate': '核验',
+    'visits.btn_checkin': '入厂',
+    'visits.btn_checkout': '出厂',
+    'visits.btn_cancel': '取消',
+    'visits.btn_export': '下载 Excel (.xlsx)',
+    'visits.empty': '未找到匹配的访问记录。',
+
+    // Master Page
+    'master.title': '基础数据',
+    'master.subtitle': '管理部门与系统用户账号。',
+    'master.tab_departments': '部门',
+    'master.tab_users': '用户与对接人',
+    'master.btn_add_dept': '新增部门',
+    'master.btn_add_user': '新增用户',
+    'master.col_name': '名称',
+    'master.col_username': '用户名',
+    'master.col_email': '邮箱',
+    'master.col_role': '角色',
+    'master.col_dept': '部门',
+    'master.col_phone': 'WhatsApp',
+    'master.col_status': '状态',
+    'master.active': '启用',
+    'master.inactive': '停用',
+    'master.username_hint': '可用作邮箱之外的登录账号。',
+
+    // Reports Page
+    'reports.title': '访问报表',
+    'reports.subtitle': '按日期范围和状态汇总访客数据。',
+    'reports.from_date': '开始日期',
+    'reports.to_date': '结束日期',
+    'reports.status': '状态',
+    'reports.btn_apply': '应用筛选',
+    'reports.btn_download_excel': '下载 Excel 报表 (.xlsx)',
+    'reports.stat_total': '总访问量',
+    'reports.stat_onsite': '仍在厂内',
+    'reports.stat_duration': '平均停留时长',
+    'reports.details': '数据明细',
+    'reports.empty': '该时间段内暂无数据。',
+
+    // Scan Page
+    'scan.title': '扫描访客通行证',
+    'scan.subtitle': '将摄像头对准访客二维码以办理入厂或出厂核验。',
+    'scan.btn_start': '开启摄像头',
+    'scan.btn_stop': '停止摄像头',
+    'scan.manual_search': '手动查询访问编号',
+
+    // WhatsApp Page
+    'wa.title': '通知网关（WhatsApp 与邮件）',
+    'wa.subtitle': '用于发送访问二维码和自动通知的 WhatsApp 与邮件 SMTP 连接。',
+    'wa.status_connected': '已连接',
+    'wa.status_disconnected': '未连接',
+    'wa.status_connecting': '正在连接…',
+    'wa.status_qr': '等待扫描二维码',
+    'wa.btn_reload': '重新加载',
+    'wa.btn_reconnect': '刷新二维码',
+    'wa.btn_restart': '重启网关',
+    'wa.btn_reset': '重置并重连',
+    'wa.btn_logout': '断开会话',
+    'wa.reset_hint': '如果连接持续失败，请使用“重置并重连”清除旧会话并扫描新二维码。',
+    'wa.reset_confirm_title': '重置并重连 WhatsApp',
+    'wa.reset_confirm_msg': '确定清除所有已保存的 WhatsApp 会话凭据并重新连接吗？您需要使用网关手机扫描新的二维码。',
+    'wa.reset_confirm_btn': '确认重置并重连',
+    'wa.test_send': '发送测试消息',
+    'wa.logs_title': '通知发送日志',
+    'wa.recipients_title': '管理层通知接收人'
   }
 };
 
@@ -788,7 +1133,7 @@ export function I18nProvider({ children }) {
   }, [lang]);
 
   const toggleLang = () => {
-    setLang((prev) => (prev === 'id' ? 'en' : 'id'));
+    setLang((prev) => (prev === 'id' ? 'en' : prev === 'en' ? 'zh' : 'id'));
   };
 
   /**
@@ -813,19 +1158,28 @@ export function I18nProvider({ children }) {
     const normalized = textToTranslate.trim().toLowerCase();
 
     // 2. Cek kamus frasa & pola terpadu
-    if (EXACT_ID_TO_EN[normalized]) {
-      return EXACT_ID_TO_EN[normalized];
-    }
-
-    const patternTranslated = translatePhraseIdToEn(textToTranslate);
-    if (patternTranslated !== textToTranslate) {
-      return patternTranslated;
+    if (lang === 'en') {
+      if (EXACT_ID_TO_EN[normalized]) {
+        return EXACT_ID_TO_EN[normalized];
+      }
+      const patternTranslated = translatePhraseIdToEn(textToTranslate);
+      if (patternTranslated !== textToTranslate) {
+        return patternTranslated;
+      }
+    } else if (lang === 'zh') {
+      if (EXACT_ID_TO_ZH[normalized]) {
+        return EXACT_ID_TO_ZH[normalized];
+      }
+      const patternTranslated = translatePhraseIdToZh(textToTranslate);
+      if (patternTranslated !== textToTranslate) {
+        return patternTranslated;
+      }
     }
 
     // 3. Cek apakah fallback string itu sendiri terdaftar sebagai value di kamus bahasa Indonesia
     for (const [k, val] of Object.entries(DICTIONARY.id)) {
       if (val.toLowerCase() === normalized) {
-        if (DICTIONARY.en[k]) return DICTIONARY.en[k];
+        if (DICTIONARY[lang]?.[k]) return DICTIONARY[lang][k];
       }
     }
 

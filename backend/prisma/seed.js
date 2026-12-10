@@ -4,15 +4,15 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 const DEPARTMENTS = [
-  ['Human Resources & General Affairs', 'HRGA'],
-  ['Information Technology', 'IT'],
+  ['HRGA & Supporting', 'HRGA'],
+  ['IT', 'IT'],
   ['Production', 'PROD'],
   ['Maintenance', 'MAINT'],
   ['Quality Control', 'QC'],
   ['Logistic', 'LOG'],
   ['Finance', 'FIN'],
   ['Procurement', 'PROC'],
-  ['Safety, Health & Environment', 'SHE']
+  ['SHE', 'SHE']
 ];
 
 const USERS = [

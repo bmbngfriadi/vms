@@ -118,7 +118,7 @@ function SidebarFooter({ onLogout, onOpenQr, t, lang, toggleLang, isDark, toggle
           title="Ganti Bahasa (ID / EN)"
         >
           <Globe size={14} />
-          <span className="font-bold">{lang === 'id' ? 'ID (Bahasa)' : 'EN (English)'}</span>
+          <span className="font-bold">{lang === 'id' ? 'ID (Bahasa)' : lang === 'en' ? 'EN (English)' : 'ZH (中文)'}</span>
         </button>
 
         <button
@@ -532,7 +532,7 @@ export default function Shell() {
                     className="flex-1 py-2 px-3 rounded-lg border border-slate-200 dark:border-slate-800 text-xs font-bold flex items-center justify-center gap-2 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     <Globe size={15} />
-                    <span>{lang === 'id' ? 'Bahasa: Indonesia' : 'Language: English'}</span>
+                    <span>{lang === 'id' ? 'Bahasa: Indonesia' : lang === 'en' ? 'Language: English' : '语言: 中文'}</span>
                   </button>
 
                   <button

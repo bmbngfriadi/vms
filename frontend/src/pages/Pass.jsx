@@ -335,7 +335,7 @@ export default function Pass() {
               type="button"
               onClick={toggleLang}
               className="btn-ghost text-xs px-2 py-1.5 rounded-lg flex items-center gap-1"
-              title="Ganti Bahasa (ID / EN)"
+              title="Ganti Bahasa (ID / EN / ZH)"
             >
               <Globe size={13} />
               <span className="font-bold text-[11px]">{lang.toUpperCase()}</span>
@@ -401,10 +401,14 @@ export default function Pass() {
                 ? 'bg-slate-200 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                 : isCheckOutAction
                   ? 'bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-900/60 dark:text-amber-200 dark:border-amber-800'
-                  : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-800'
+                  : (isCheckInSuccess && data.requiresInduction && data.inductionStatus !== 'COMPLETED')
+                    ? 'bg-orange-100 text-orange-800 border-orange-300 dark:bg-orange-900/60 dark:text-orange-200 dark:border-orange-800'
+                    : 'bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-900/60 dark:text-emerald-200 dark:border-emerald-800'
                 }`}
             >
-              {isCheckInSuccess ? 'DI DALAM PABRIK' : data.status}
+              {isCheckInSuccess
+                ? (data.requiresInduction && data.inductionStatus !== 'COMPLETED' ? 'MENUNGGU INDUCTION' : 'DI DALAM PABRIK')
+                : data.status}
             </span>
           </div>
 

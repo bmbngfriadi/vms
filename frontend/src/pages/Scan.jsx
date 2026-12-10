@@ -450,7 +450,7 @@ export default function Scan() {
               <div className="card overflow-hidden">
                 <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <span className="text-sm font-semibold text-slate-800 dark:text-slate-100">Data Kunjungan</span>
-                  <StatusBadge status={result.visit.status} />
+                  <StatusBadge status={result.visit.status} visit={result.visit} />
                 </div>
 
                 <div className="p-5 space-y-2.5 text-sm">

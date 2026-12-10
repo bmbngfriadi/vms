@@ -1771,7 +1771,15 @@ router.get('/', authenticate, async (req, res) => {
     const where = {};
     const andClauses = [];
 
-    if (status && status !== 'ALL') where.status = status;
+    if (status && status !== 'ALL') {
+      if (status === 'WAITING_INDUCTION') {
+        where.status = 'CHECKED_IN';
+        where.requiresInduction = true;
+        where.inductionStatus = { not: 'COMPLETED' };
+      } else {
+        where.status = status;
+      }
+    }
     if (departmentId) where.departmentId = departmentId;
 
     if (startDate || endDate) {
@@ -2118,7 +2126,15 @@ async function handleExcelExport(req, res) {
     const { startDate, endDate, status } = req.query;
     const where = {};
 
-    if (status && status !== 'ALL') where.status = status;
+    if (status && status !== 'ALL') {
+      if (status === 'WAITING_INDUCTION') {
+        where.status = 'CHECKED_IN';
+        where.requiresInduction = true;
+        where.inductionStatus = { not: 'COMPLETED' };
+      } else {
+        where.status = status;
+      }
+    }
     if (startDate || endDate) {
       where.createdAt = {};
       if (startDate) {
@@ -2139,6 +2155,7 @@ async function handleExcelExport(req, res) {
     const STATUS_MAP = {
       WAITING_VALIDATION: 'Menunggu Validasi',
       APPROVED: 'Disetujui',
+      WAITING_INDUCTION: 'Menunggu Induction',
       CHECKED_IN: 'Di Dalam Pabrik (Checked In)',
       CHECKED_OUT: 'Selesai (Checked Out)',
       REJECTED: 'Ditolak',

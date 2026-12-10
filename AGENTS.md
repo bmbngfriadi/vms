@@ -3,7 +3,10 @@
 ## Standard Post-Task Workflow
 Setiap kali selesai mengerjakan atau memodifikasi fitur/bugfix pada proyek ini:
 
-1. **Verifikasi & Build Lokal**:
+1. **Sinkronisasi Sistem Terjemahan (ID / EN / ZH)**:
+   - Setiap kali menambah atau mengubah teks UI, status, label, tombol, atau pesan, **wajib langsung memperbarui** kamus terjemahan di `frontend/src/lib/i18n.jsx`, `frontend/src/lib/translations.js` (EN), dan `frontend/src/lib/translations_zh.js` (ZH) untuk ketiga bahasa (Indonesia, English, Mandarin).
+
+2. **Verifikasi & Build Lokal**:
    - Uji perubahan dan build lokal (`npm run build` untuk frontend / verifikasi route backend).
    - Rebuild dan verifikasi kontainer local Docker jika diperlukan (`docker compose up -d --build backend app`).
 

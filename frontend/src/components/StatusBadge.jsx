@@ -17,6 +17,11 @@ const STATUS_CONFIG = {
     label: 'Di Dalam Pabrik',
     cls: 'bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/50'
   },
+  WAITING_INDUCTION: {
+    key: 'status.WAITING_INDUCTION',
+    label: 'Menunggu Induction',
+    cls: 'bg-orange-100 text-orange-800 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-900/50'
+  },
   CHECKED_OUT: {
     key: 'status.CHECKED_OUT',
     label: 'Selesai',
@@ -34,23 +39,35 @@ const STATUS_CONFIG = {
   }
 };
 
-export default function StatusBadge({ status }) {
+export default function StatusBadge({ status, visit, requiresInduction, inductionStatus }) {
   const { t } = useI18n();
-  const cfg = STATUS_CONFIG[status] || {
-    key: status,
-    label: status,
+  const reqInd = visit?.requiresInduction ?? requiresInduction;
+  const indStatus = visit?.inductionStatus ?? inductionStatus;
+  const displayStatus =
+    status === 'CHECKED_IN' && reqInd && indStatus !== 'COMPLETED'
+      ? 'WAITING_INDUCTION'
+      : status;
+
+  const cfg = STATUS_CONFIG[displayStatus] || {
+    key: displayStatus,
+    label: displayStatus,
     cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'
   };
 
   return (
     <span className={`badge border ${cfg.cls} transition-all`}>
-      {status === 'CHECKED_IN' && (
+      {displayStatus === 'CHECKED_IN' && (
         <span className="relative flex h-2 w-2 mr-0.5">
           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
           <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
         </span>
       )}
-      {status === 'WAITING_VALIDATION' && (
+      {displayStatus === 'WAITING_INDUCTION' && (
+        <span className="relative flex h-2 w-2 mr-0.5">
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-orange-500 animate-pulse" />
+        </span>
+      )}
+      {displayStatus === 'WAITING_VALIDATION' && (
         <span className="relative flex h-2 w-2 mr-0.5">
           <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500 animate-pulse" />
         </span>
