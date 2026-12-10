@@ -27,8 +27,6 @@ import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
 import { useTheme } from '../lib/theme.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 
-const IDENTITY_TYPES = ['KTP', 'SIM', 'Paspor', 'Others'];
-
 const emptyGuestEntry = () => ({
   name: '',
   identityType: 'KTP',
@@ -288,22 +286,9 @@ export default function Register() {
       for (let i = 1; i < visitorsCount; i++) {
         const entry = form.guestNames?.[i] || emptyGuestEntry();
         const companionName = (typeof entry === 'object' ? entry.name : entry || '').trim();
-        const companionIdType = typeof entry === 'object' ? entry.identityType || 'KTP' : 'KTP';
-        const companionIdCustom = typeof entry === 'object' ? (entry.identityTypeCustom || '').trim() : '';
-        const companionIdNum = typeof entry === 'object' ? (entry.identityNumber || '').trim() : '';
 
         if (!companionName) {
           setError(`Nama lengkap untuk Tamu ke-${i + 1} wajib diisi.`);
-          window.scrollTo({ top: 600, behavior: 'smooth' });
-          return;
-        }
-        if (companionIdType === 'Others' && !companionIdCustom) {
-          setError(`Jenis identitas lainnya untuk Tamu ke-${i + 1} (${companionName}) wajib diisi.`);
-          window.scrollTo({ top: 600, behavior: 'smooth' });
-          return;
-        }
-        if (!companionIdNum) {
-          setError(`NIK / Nomor Identitas untuk Tamu ke-${i + 1} (${companionName}) wajib diisi.`);
           window.scrollTo({ top: 600, behavior: 'smooth' });
           return;
         }
@@ -321,13 +306,8 @@ export default function Register() {
       ];
       for (let i = 1; i < visitorsCount; i++) {
         const entry = form.guestNames?.[i] || emptyGuestEntry();
-        const companionIdType = typeof entry === 'object' ? entry.identityType || 'KTP' : 'KTP';
         payloadGuestNames.push({
-          name: (typeof entry === 'object' ? entry.name : entry || '').trim(),
-          identityType: companionIdType,
-          identityTypeCustom:
-            companionIdType === 'Others' ? (entry.identityTypeCustom || '').trim() : '',
-          identityNumber: (typeof entry === 'object' ? entry.identityNumber || '' : '').trim()
+          name: (typeof entry === 'object' ? entry.name : entry || '').trim()
         });
       }
 
@@ -906,15 +886,6 @@ export default function Register() {
                         typeof rawEntry === 'object' && rawEntry
                           ? rawEntry
                           : { ...emptyGuestEntry(), name: String(rawEntry || '') };
-                      const idType = entry.identityType || 'KTP';
-                      const idPlaceholder =
-                        idType === 'KTP'
-                          ? 'Masukkan 16 digit NIK KTP'
-                          : idType === 'SIM'
-                          ? 'Masukkan Nomor SIM'
-                          : idType === 'Paspor'
-                          ? 'Masukkan Nomor Paspor'
-                          : 'Masukkan Nomor Identitas';
 
                       return (
                         <div
@@ -938,60 +909,6 @@ export default function Register() {
                             value={entry.name || ''}
                             onChange={(e) => handleCompanionChange(companionIndex, 'name', e.target.value)}
                           />
-
-                          {/* Jenis Identitas & NIK / Nomor Identitas Rekan */}
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <div className="sm:col-span-1">
-                              <label className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                                Jenis Identitas <span className="text-red-500">*</span>
-                              </label>
-                              <select
-                                className="input text-xs py-2 px-2.5 rounded-lg"
-                                value={idType}
-                                onChange={(e) => handleCompanionChange(companionIndex, 'identityType', e.target.value)}
-                                required
-                              >
-                                {IDENTITY_TYPES.map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-
-                            <div className="sm:col-span-2">
-                              <label className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                                NIK KTP / Nomor Identitas <span className="text-red-500">*</span>
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                inputMode={idType === 'KTP' ? 'numeric' : 'text'}
-                                className="input text-xs py-2 px-3 rounded-lg font-mono"
-                                placeholder={idPlaceholder}
-                                value={entry.identityNumber || ''}
-                                onChange={(e) => handleCompanionChange(companionIndex, 'identityNumber', e.target.value)}
-                              />
-                            </div>
-                          </div>
-
-                          {idType === 'Others' && (
-                            <div>
-                              <label className="block text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-                                Sebutkan Jenis Identitas Lainnya <span className="text-red-500">*</span>
-                              </label>
-                              <input
-                                type="text"
-                                required
-                                className="input text-xs py-2 px-3 rounded-lg"
-                                placeholder="Contoh: KITAS, ID Karyawan, Kartu Pelajar, dll."
-                                value={entry.identityTypeCustom || ''}
-                                onChange={(e) =>
-                                  handleCompanionChange(companionIndex, 'identityTypeCustom', e.target.value)
-                                }
-                              />
-                            </div>
-                          )}
                         </div>
                       );
                     })}

@@ -839,17 +839,10 @@ function parseGuestNames(leaderName, count, inputGuestNames, leaderIdentityNumbe
 
     let idType = isObj && rawItem.identityType ? String(rawItem.identityType).trim() : '';
     if (idType.toLowerCase() === 'others') {
-      const customType = rawItem.identityTypeCustom ? String(rawItem.identityTypeCustom).trim() : '';
-      if (!customType) {
-        throw new Error(`Jenis identitas lainnya untuk Tamu ke-${i + 1} wajib diisi`);
-      }
-      idType = customType;
+      idType = rawItem.identityTypeCustom ? String(rawItem.identityTypeCustom).trim() : '';
     }
 
     const idNum = isObj && rawItem.identityNumber ? String(rawItem.identityNumber).trim() : '';
-    if (isObj && !idNum) {
-      throw new Error(`NIK / Nomor Identitas untuk Tamu ke-${i + 1} (${nameStr}) wajib diisi`);
-    }
 
     result.push({
       name: nameStr,
