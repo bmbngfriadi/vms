@@ -442,6 +442,7 @@ const DICTIONARY = {
     'standee.guide_title': 'Petunjuk Standee Pos Security:',
     'standee.guide_desc': 'Klik "Cetak Standee" (disarankan aktifkan Background Graphics pada dialog print browser) lalu letakkan pada acrylic standee di meja Pos Security.',
     'standee.btn_print': 'Cetak Standee',
+    'standee.btn_download_standee': 'Unduh Standee',
     'standee.btn_download': 'Unduh QR',
     'standee.btn_open_form': 'Buka Formulir'
   },
@@ -776,6 +777,7 @@ const DICTIONARY = {
     'standee.guide_title': 'Security Gate Standee Instructions:',
     'standee.guide_desc': 'Click "Print Standee" (recommended to enable Background Graphics in your browser print dialog) and place it in an acrylic standee on the Security Gate counter.',
     'standee.btn_print': 'Print Standee',
+    'standee.btn_download_standee': 'Download Standee',
     'standee.btn_download': 'Download QR',
     'standee.btn_open_form': 'Open Form'
   },
@@ -1109,6 +1111,7 @@ const DICTIONARY = {
     'standee.guide_title': '保安室立牌使用说明：',
     'standee.guide_desc': '点击“打印立牌”（建议在浏览器打印对话框中勾选“背景图形”），然后放入保安室前台的亚克力立牌架中。',
     'standee.btn_print': '打印立牌',
+    'standee.btn_download_standee': '下载立牌',
     'standee.btn_download': '下载二维码',
     'standee.btn_open_form': '打开登记表'
   }

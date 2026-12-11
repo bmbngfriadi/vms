@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import {
   Printer,
   Download,
+  ImageDown,
   ExternalLink,
   X,
   Loader2,
@@ -16,11 +17,13 @@ import {
 } from 'lucide-react';
 import { endpoints } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
+import { generateStandeeDataUrl } from '../lib/standeeCanvas.js';
 
 export default function WalkInQrModal({ onClose }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [downloadingStandee, setDownloadingStandee] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const basePath = (import.meta.env.BASE_URL || '/').replace(/\/$/, '');
@@ -56,6 +59,23 @@ export default function WalkInQrModal({ onClose }) {
     a.href = data.qrDataUrl;
     a.download = 'QR-Registrasi-Tamu-Semen-Merah-Putih.png';
     a.click();
+  };
+
+  const handleDownloadStandee = async () => {
+    if (!data?.qrDataUrl || downloadingStandee) return;
+    setDownloadingStandee(true);
+    try {
+      const standeeDataUrl = await generateStandeeDataUrl({
+        qrDataUrl: data.qrDataUrl,
+        registerUrl
+      });
+      const a = document.createElement('a');
+      a.href = standeeDataUrl;
+      a.download = 'Standee-QR-Registrasi-Tamu-Semen-Merah-Putih.png';
+      a.click();
+    } finally {
+      setDownloadingStandee(false);
+    }
   };
 
   const handleCopyLink = () => {
@@ -243,23 +263,37 @@ export default function WalkInQrModal({ onClose }) {
         </div>
 
         {/* Action Buttons (Screen only) */}
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2.5 print:hidden">
+        <div className="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-2.5 print:hidden">
           <button
             type="button"
             onClick={handlePrint}
-            className="btn-primary py-2.5 px-3 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px]"
+            className="btn-primary py-2.5 px-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px]"
           >
-            <Printer size={16} />
+            <Printer size={16} className="shrink-0" />
             <span>{t('standee.btn_print', 'Cetak Standee')}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadStandee}
+            disabled={!data?.qrDataUrl || downloadingStandee}
+            className="btn-ghost bg-white dark:bg-slate-800 py-2.5 px-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px]"
+          >
+            {downloadingStandee ? (
+              <Loader2 size={16} className="animate-spin shrink-0" />
+            ) : (
+              <ImageDown size={16} className="shrink-0" />
+            )}
+            <span>{t('standee.btn_download_standee', 'Unduh Standee')}</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownload}
             disabled={!data?.qrDataUrl}
-            className="btn-ghost bg-white dark:bg-slate-800 py-2.5 px-3 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px]"
+            className="btn-ghost bg-white dark:bg-slate-800 py-2.5 px-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px]"
           >
-            <Download size={16} />
+            <Download size={16} className="shrink-0" />
             <span>{t('standee.btn_download', 'Unduh QR')}</span>
           </button>
 
@@ -267,9 +301,9 @@ export default function WalkInQrModal({ onClose }) {
             href={registerUrl}
             target="_blank"
             rel="noreferrer"
-            className="btn-ghost bg-white dark:bg-slate-800 col-span-2 sm:col-span-1 py-2.5 px-3 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px] text-brand-600 dark:text-brand-400"
+            className="btn-ghost bg-white dark:bg-slate-800 py-2.5 px-2.5 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 min-h-[42px] text-brand-600 dark:text-brand-400"
           >
-            <ExternalLink size={15} />
+            <ExternalLink size={15} className="shrink-0" />
             <span>{t('standee.btn_open_form', 'Buka Formulir')}</span>
           </a>
         </div>
