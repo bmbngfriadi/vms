@@ -413,7 +413,20 @@ export const EXACT_ID_TO_ZH = {
   'ya, putuskan sesi': '确认断开',
   'hapus penerima notifikasi': '删除通知接收人',
   'ya, hapus': '确认删除',
-  'semen merah putih · sistem konfirmasi': 'Semen Merah Putih · 确认系统'
+  'semen merah putih · sistem konfirmasi': 'Semen Merah Putih · 确认系统',
+
+  // === Standee QR Walk-In ===
+  'registrasi tamu • walk-in': '访客登记 • 现场来访',
+  'scan untuk daftar kunjungan': '扫码登记您的来访信息',
+  'pindai qr code di bawah menggunakan kamera smartphone anda untuk mengisi formulir kedatangan sebelum memasuki area pabrik.':
+    '请使用手机摄像头扫描下方二维码，在进入厂区前填写访客到访登记表。',
+  '1. scan qr': '1. 扫描二维码',
+  'buka kamera hp atau google lens': '打开手机相机或扫一扫',
+  '2. isi data': '2. 填写资料',
+  'lengkapi data diri & tujuan kunjungan': '填写个人资料与来访事由',
+  '3. tunjukkan': '3. 出示通行证',
+  'tunjukkan pass ke petugas security': '向保安人员出示通行证',
+  'pos keamanan / security gate': '保安室 / 门岗'
 };
 
 export const PATTERN_ID_TO_ZH = [

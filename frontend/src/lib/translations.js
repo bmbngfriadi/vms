@@ -417,7 +417,20 @@ export const EXACT_ID_TO_EN = {
   'ya, putuskan sesi': 'Yes, Disconnect',
   'hapus penerima notifikasi': 'Delete Notification Recipient',
   'ya, hapus': 'Yes, Delete',
-  'semen merah putih · sistem konfirmasi': 'Semen Merah Putih · Confirmation System'
+  'semen merah putih · sistem konfirmasi': 'Semen Merah Putih · Confirmation System',
+
+  // === Standee QR Walk-In ===
+  'registrasi tamu • walk-in': 'Guest Registration • Walk-In',
+  'scan untuk daftar kunjungan': 'SCAN TO REGISTER YOUR VISIT',
+  'pindai qr code di bawah menggunakan kamera smartphone anda untuk mengisi formulir kedatangan sebelum memasuki area pabrik.':
+    'Scan the QR Code below using your smartphone camera to fill out the arrival form before entering the plant area.',
+  '1. scan qr': '1. Scan QR',
+  'buka kamera hp atau google lens': 'Open phone camera or Google Lens',
+  '2. isi data': '2. Fill Form',
+  'lengkapi data diri & tujuan kunjungan': 'Complete your details & visit purpose',
+  '3. tunjukkan': '3. Show Pass',
+  'tunjukkan pass ke petugas security': 'Show your pass to Security officer',
+  'pos keamanan / security gate': 'Security Gate / Guard Post'
 };
 
 /**

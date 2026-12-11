@@ -430,7 +430,20 @@ const DICTIONARY = {
     'wa.reset_confirm_btn': 'Ya, Reset & Koneksi Ulang',
     'wa.test_send': 'Kirim Pesan Uji Coba',
     'wa.logs_title': 'Riwayat Pengiriman Notifikasi',
-    'wa.recipients_title': 'Penerima Notifikasi Manajemen'
+    'wa.recipients_title': 'Penerima Notifikasi Manajemen',
+
+    // Standee QR Walk-In
+    'standee.modal_title': 'Pratinjau Standee QR Walk-In',
+    'standee.modal_subtitle': 'Desain siap cetak ukuran A4 / A5 untuk meja Pos Security',
+    'standee.generating_qr': 'Membuat barcode resolusi tinggi…',
+    'standee.copy_link': 'Salin tautan',
+    'standee.copied': 'Tersalin!',
+    'standee.copy': 'Salin',
+    'standee.guide_title': 'Petunjuk Standee Pos Security:',
+    'standee.guide_desc': 'Klik "Cetak Standee" (disarankan aktifkan Background Graphics pada dialog print browser) lalu letakkan pada acrylic standee di meja Pos Security.',
+    'standee.btn_print': 'Cetak Standee',
+    'standee.btn_download': 'Unduh QR',
+    'standee.btn_open_form': 'Buka Formulir'
   },
   en: {
     // Navigation & Shell
@@ -751,7 +764,20 @@ const DICTIONARY = {
     'wa.reset_confirm_btn': 'Yes, Reset & Reconnect',
     'wa.test_send': 'Send Test Message',
     'wa.logs_title': 'Notification Delivery Logs',
-    'wa.recipients_title': 'Management Notification Recipients'
+    'wa.recipients_title': 'Management Notification Recipients',
+
+    // Standee QR Walk-In
+    'standee.modal_title': 'Walk-In QR Standee Preview',
+    'standee.modal_subtitle': 'Print-ready A4 / A5 design for Security Gate counter',
+    'standee.generating_qr': 'Generating high-resolution barcode…',
+    'standee.copy_link': 'Copy link',
+    'standee.copied': 'Copied!',
+    'standee.copy': 'Copy',
+    'standee.guide_title': 'Security Gate Standee Instructions:',
+    'standee.guide_desc': 'Click "Print Standee" (recommended to enable Background Graphics in your browser print dialog) and place it in an acrylic standee on the Security Gate counter.',
+    'standee.btn_print': 'Print Standee',
+    'standee.btn_download': 'Download QR',
+    'standee.btn_open_form': 'Open Form'
   },
   zh: {
     // Navigation & Shell
@@ -1071,7 +1097,20 @@ const DICTIONARY = {
     'wa.reset_confirm_btn': '确认重置并重连',
     'wa.test_send': '发送测试消息',
     'wa.logs_title': '通知发送日志',
-    'wa.recipients_title': '管理层通知接收人'
+    'wa.recipients_title': '管理层通知接收人',
+
+    // Standee QR Walk-In
+    'standee.modal_title': '现场访客二维码立牌预览',
+    'standee.modal_subtitle': '适用于保安室前台的 A4 / A5 即印版设计',
+    'standee.generating_qr': '正在生成高分辨率二维码…',
+    'standee.copy_link': '复制链接',
+    'standee.copied': '已复制！',
+    'standee.copy': '复制',
+    'standee.guide_title': '保安室立牌使用说明：',
+    'standee.guide_desc': '点击“打印立牌”（建议在浏览器打印对话框中勾选“背景图形”），然后放入保安室前台的亚克力立牌架中。',
+    'standee.btn_print': '打印立牌',
+    'standee.btn_download': '下载二维码',
+    'standee.btn_open_form': '打开登记表'
   }
 };
 
