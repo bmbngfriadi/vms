@@ -6,11 +6,7 @@ import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 import * as msg from '../wa/messages.js';
 import { notify } from '../wa/notify.js';
 import { notifyEmail } from '../mail/notify.js';
-import {
-  sheInductionAlertEmail,
-  guestInductionCompletedEmail,
-  picInductionCompletedEmail
-} from '../mail/templates.js';
+import { sheInductionAlertEmail } from '../mail/templates.js';
 
 const router = express.Router();
 
@@ -384,7 +380,6 @@ router.post(
         return res.status(404).json({ error: 'Data kunjungan tidak ditemukan' });
       }
 
-      const wasCompleted = visit.inductionStatus === 'COMPLETED';
       const isCompleted = status === 'COMPLETED';
 
       const updated = await prisma.visit.update({
@@ -398,99 +393,10 @@ router.post(
         include: VISIT_INCLUDE
       });
 
-      // Saat Tim SHE menandai SUDAH DI-INDUCTION, kirim notifikasi izin mulai bekerja ke Tamu & PIC via WhatsApp & Email
-      const sentChannels = [];
-      if (isCompleted && !wasCompleted) {
-        const sheOfficerName = updated.inductionBy?.name || req.user?.name || 'Tim SHE';
-        const picName = updated.picUser?.name || updated.picNameManual || '-';
-        const inductionAt = updated.inductionAt || new Date();
-        const commonPayload = {
-          visitNumber: updated.visitNumber,
-          company: updated.visitor?.company,
-          department: updated.department?.name || '-',
-          picName,
-          workDescription: updated.workDescription,
-          inductionAt,
-          sheOfficerName,
-          inductionNotes: updated.inductionNotes,
-          guestNames: updated.guestNames,
-          badge: updated.badgeNumber
-        };
-
-        // 1. Notifikasi ke Tamu / Penanggung Jawab Pekerja (WhatsApp & Email)
-        if (updated.visitor?.phone) {
-          notify({
-            visitId: updated.id,
-            recipient: updated.visitor.phone,
-            type: 'SHE_INDUCTION_COMPLETED_GUEST',
-            message: msg.guestInductionCompleted({
-              ...commonPayload,
-              name: updated.visitor.fullName
-            })
-          });
-          sentChannels.push('WA Tamu');
-        }
-        if (updated.visitor?.email) {
-          const tpl = guestInductionCompletedEmail({
-            ...commonPayload,
-            name: updated.visitor.fullName
-          });
-          if (
-            notifyEmail({
-              visitId: updated.id,
-              recipient: updated.visitor.email,
-              type: 'SHE_INDUCTION_COMPLETED_GUEST',
-              subject: tpl.subject,
-              text: tpl.text,
-              html: tpl.html
-            })
-          ) {
-            sentChannels.push('Email Tamu');
-          }
-        }
-
-        // 2. Notifikasi ke PIC yang Dituju / Penanggung Jawab (WhatsApp & Email)
-        if (updated.picUser?.phone) {
-          notify({
-            visitId: updated.id,
-            recipient: updated.picUser.phone,
-            type: 'SHE_INDUCTION_COMPLETED_PIC',
-            message: msg.picInductionCompleted({
-              ...commonPayload,
-              guestName: updated.visitor?.fullName || '-'
-            })
-          });
-          sentChannels.push('WA PIC');
-        }
-        if (updated.picUser?.email) {
-          const tpl = picInductionCompletedEmail({
-            ...commonPayload,
-            guestName: updated.visitor?.fullName || '-'
-          });
-          if (
-            notifyEmail({
-              visitId: updated.id,
-              recipient: updated.picUser.email,
-              type: 'SHE_INDUCTION_COMPLETED_PIC',
-              subject: tpl.subject,
-              text: tpl.text,
-              html: tpl.html
-            })
-          ) {
-            sentChannels.push('Email PIC');
-          }
-        }
-      }
-
-      const notifSuffix =
-        sentChannels.length > 0
-          ? ` Notifikasi izin mulai bekerja telah dikirim (${sentChannels.join(', ')}).`
-          : '';
-
       res.json({
         ok: true,
         message: isCompleted
-          ? `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} berhasil ditandai SUDAH DI-INDUCTION.${notifSuffix}`
+          ? `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} berhasil ditandai SUDAH DI-INDUCTION.`
           : `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} dikembalikan ke BELUM INDUCTION.`,
         visit: formatSheVisit(updated)
       });

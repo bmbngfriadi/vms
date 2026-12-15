@@ -16,7 +16,6 @@ const STATUSES = [
   ['ALL', 'Semua Status'],
   ['WAITING_VALIDATION', 'Menunggu Validasi'],
   ['APPROVED', 'Terjadwal'],
-  ['WAITING_INDUCTION', 'Menunggu Induction'],
   ['CHECKED_IN', 'Di Dalam Pabrik'],
   ['CHECKED_OUT', 'Selesai'],
   ['REJECTED', 'Ditolak'],

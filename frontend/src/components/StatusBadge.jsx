@@ -39,14 +39,9 @@ const STATUS_CONFIG = {
   }
 };
 
-export default function StatusBadge({ status, visit, requiresInduction, inductionStatus }) {
+export default function StatusBadge({ status }) {
   const { t } = useI18n();
-  const reqInd = visit?.requiresInduction ?? requiresInduction;
-  const indStatus = visit?.inductionStatus ?? inductionStatus;
-  const displayStatus =
-    status === 'CHECKED_IN' && reqInd && indStatus !== 'COMPLETED'
-      ? 'WAITING_INDUCTION'
-      : status;
+  const displayStatus = status;
 
   const cfg = STATUS_CONFIG[displayStatus] || {
     key: displayStatus,
