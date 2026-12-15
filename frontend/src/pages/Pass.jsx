@@ -68,7 +68,9 @@ export default function Pass() {
           initialLoadedRef.current = true;
           if (d.picUserId) setSelectedPicId(d.picUserId);
           if (d.badgeNumber) setBadgeNumber(d.badgeNumber);
-          if (d.identityNumber) setSecurityIdentityNumber(d.identityNumber);
+          if (d.identityNumber && !String(d.identityNumber).includes('*')) {
+            setSecurityIdentityNumber(d.identityNumber);
+          }
 
           const count = Math.max(
             1,
@@ -212,7 +214,10 @@ export default function Pass() {
         guestNames: payloadGuests,
         note: (note || '').trim(),
         identityPhoto: securityPhoto || undefined,
-        identityNumber: (securityIdentityNumber || data?.identityNumber || '').trim() || undefined
+        identityNumber:
+          securityIdentityNumber && !securityIdentityNumber.includes('*')
+            ? securityIdentityNumber.trim() || undefined
+            : undefined
       });
       setActionSuccessMsg(res.message || 'Validasi Check-In Berhasil! Tamu resmi diizinkan masuk.');
       setData((prev) => ({

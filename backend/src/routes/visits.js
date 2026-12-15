@@ -1302,7 +1302,10 @@ publicRouter.post('/pass/:token/check-in', async (req, res) => {
     }
     const existingPhoto = existing.identityPhoto || existing.visitor?.identityPhoto;
     const finalPhoto = photoCheck.value || existingPhoto || null;
-    const finalNumber = identityNumber ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase() : (existing.visitor?.identityNumber || null);
+    const finalNumber =
+      identityNumber && !String(identityNumber).includes('*')
+        ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+        : (existing.visitor?.identityNumber || null);
 
     if (!finalPhoto) {
       return res.status(400).json({
