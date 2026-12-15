@@ -21,10 +21,13 @@ export function ThemeProvider({ children }) {
     } catch {}
 
     const root = document.documentElement;
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (theme === 'dark') {
       root.classList.add('dark');
+      if (metaTheme) metaTheme.setAttribute('content', '#000000');
     } else {
       root.classList.remove('dark');
+      if (metaTheme) metaTheme.setAttribute('content', '#b91c1c');
     }
   }, [theme]);
 
