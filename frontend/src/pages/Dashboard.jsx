@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Users, LogOut, CalendarDays, ScanLine, QrCode, UserCheck } from 'lucide-react';
+import { Clock, Users, LogOut, CalendarDays, CalendarPlus, ScanLine, QrCode, UserCheck } from 'lucide-react';
 import { endpoints, fmtTime, errMsg } from '../lib/api.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useAuth } from '../lib/auth.jsx';
@@ -9,7 +9,8 @@ import { useDialog } from '../lib/dialog.jsx';
 import WalkInQrModal from '../components/WalkInQrModal.jsx';
 
 export default function Dashboard() {
-  const { user, logout } = useAuth();
+  const { user, can, logout } = useAuth();
+  const canCreate = can('visit.create');
   const { t, lang } = useI18n();
   const { confirm } = useDialog();
   const navigate = useNavigate();
@@ -68,6 +69,17 @@ export default function Dashboard() {
           </p>
         </div>
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto">
+          {/* Tombol Buat Janji Temu (Pre-Registrasi) agar mudah ditemukan User/PIC */}
+          {canCreate && (
+            <Link
+              to="/visits?create=1"
+              className="col-span-2 sm:col-span-1 btn-primary py-2.5 px-4 min-h-[42px] text-xs font-bold rounded-xl justify-center shadow-xs active:scale-95 transition-all"
+              title="Buat janji temu tamu baru (Pre-Registrasi)"
+            >
+              <CalendarPlus size={16} /> {t('visits.btn_preregister', 'Buat Janji Temu')}
+            </Link>
+          )}
+
           {/* Tombol QR Barcode Walk-In untuk Standee Pos Security */}
           <button
             type="button"

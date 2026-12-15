@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2 } from 'lucide-react';
 import { endpoints, errMsg, fmtDateTime, fmtDate, fmtTime, todayISO } from '../lib/api.js';
 import StatusBadge, { TYPE_LABEL } from '../components/StatusBadge.jsx';
@@ -43,6 +44,16 @@ export default function Visits() {
   const [editing, setEditing] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    if (searchParams.get('create') === '1' && canCreate) {
+      setShowCreate(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('create');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, canCreate]);
 
   const removeRow = async (v) => {
     try {
