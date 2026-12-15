@@ -224,13 +224,13 @@ const DICTIONARY = {
     'pass.k3_inducted_desc': 'Tamu telah diverifikasi dan menyelesaikan Safety Induction K3 bersama Tim SHE.',
 
     // Auth & Login
-    'login.title': 'Masuk ke sistem',
+    'login.title': 'Masuk',
     'login.subtitle': 'Gunakan akun internal yang telah terdaftar.',
     'login.identifier_label': 'Email / Username / No. HP',
     'login.identifier_placeholder': 'nama@cemindo.com, username, atau 0812xxxx',
     'login.password_label': 'Kata Sandi',
     'login.password_placeholder': '••••••••',
-    'login.btn_submit': 'Masuk ke Sistem',
+    'login.btn_submit': 'Masuk',
     'login.submitting': 'Memproses...',
     'login.forgot_password': 'Lupa kata sandi akun Anda?',
     'login.guest_prompt': 'Tamu tanpa janji? Daftarkan kunjungan Anda di sini →',
@@ -572,13 +572,13 @@ const DICTIONARY = {
     'pass.k3_inducted_desc': 'Guest has been verified and completed Safety Induction with SHE Team.',
 
     // Auth & Login
-    'login.title': 'Sign in to system',
+    'login.title': 'Sign In',
     'login.subtitle': 'Use your registered internal account.',
     'login.identifier_label': 'Email / Username / Phone',
     'login.identifier_placeholder': 'name@cemindo.com, username, or 0812xxxx',
     'login.password_label': 'Password',
     'login.password_placeholder': '••••••••',
-    'login.btn_submit': 'Sign In to System',
+    'login.btn_submit': 'Sign In',
     'login.submitting': 'Signing in...',
     'login.forgot_password': 'Forgot your account password?',
     'login.guest_prompt': 'Walk-in visitor? Register your arrival here →',
@@ -925,13 +925,13 @@ const DICTIONARY = {
     'pass.k3_inducted_desc': '访客已通过 SHE 团队核验并完成安全培训。',
 
     // Auth & Login
-    'login.title': '登录系统',
+    'login.title': '登录',
     'login.subtitle': '请使用已注册的内部账号。',
     'login.identifier_label': '邮箱 / 用户名 / 手机号',
     'login.identifier_placeholder': 'name@cemindo.com、用户名或 0812xxxx',
     'login.password_label': '密码',
     'login.password_placeholder': '••••••••',
-    'login.btn_submit': '登录系统',
+    'login.btn_submit': '登录',
     'login.submitting': '正在登录...',
     'login.forgot_password': '忘记您的账号密码？',
     'login.guest_prompt': '现场来访？点击此处登记 →',

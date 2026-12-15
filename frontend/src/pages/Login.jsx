@@ -192,7 +192,7 @@ export default function Login() {
           {view === 'login' && (
             <div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-                {t('login.title', 'Masuk ke sistem')}
+                {t('login.title', 'Masuk')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5">
                 {t('login.subtitle', 'Gunakan akun internal yang telah terdaftar.')}
@@ -269,7 +269,7 @@ export default function Login() {
                   ) : (
                     <LogIn size={16} />
                   )}
-                  <span>{loading ? t('login.submitting', 'Memproses...') : t('login.btn_submit', 'Masuk ke Sistem')}</span>
+                  <span>{loading ? t('login.submitting', 'Memproses...') : t('login.btn_submit', 'Masuk')}</span>
                 </button>
               </form>
 
