@@ -233,6 +233,7 @@ export function guestCheckOutPassEmail({ name, visitNumber, checkInAt, purpose, 
       { label: 'No. Kunjungan', value: visitNumber },
       { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name, badge), rawHtml: true },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Lokasi', value: 'Kawasan Pabrik Plant Batam' },
       ...(needsInduction ? [{ label: 'Status K3', value: 'Belum Induction — Dilarang Mulai Bekerja' }] : [])
@@ -263,6 +264,7 @@ export function guestCheckedOutEmail({ name, visitNumber, checkInAt, checkOutAt,
       { label: 'Nama Tamu', value: formatGuestHtml(guestNames, name, badge), rawHtml: true },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
       { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
       { label: 'Total Durasi', value: dur }
     ],
@@ -271,7 +273,7 @@ export function guestCheckedOutEmail({ name, visitNumber, checkInAt, checkOutAt,
   return { subject, text, html };
 }
 
-export function picGuestArrivedEmail({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames, requiresInduction, inductionStatus, workDescription }) {
+export function picGuestArrivedEmail({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames, requiresInduction, inductionStatus, workDescription, entryGate }) {
   const needsInduction = requiresInduction && inductionStatus !== 'COMPLETED';
   const subject = needsInduction
     ? `[VMS] Tamu Pekerjaan Tiba (Wajib Induction SHE): ${guestName} (${visitNumber})`
@@ -297,6 +299,7 @@ export function picGuestArrivedEmail({ picName, guestName, company, department, 
       { label: 'PIC Dituju', value: picName },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
       ...(needsInduction ? [{ label: 'Status K3', value: 'Belum Induction — Belum Diizinkan Bekerja' }] : [])
     ],
     noteHtml:
@@ -326,6 +329,7 @@ export function picGuestDepartedEmail({ picName, guestName, company, department,
       { label: 'PIC Dituju', value: picName },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
       { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
       { label: 'Total Durasi', value: dur }
     ],
@@ -334,7 +338,7 @@ export function picGuestDepartedEmail({ picName, guestName, company, department,
   return { subject, text, html };
 }
 
-export function managementArrivalEmail({ guestName, company, department, picName, visitNumber, checkInAt, count, purpose, guestNames, badge }) {
+export function managementArrivalEmail({ guestName, company, department, picName, visitNumber, checkInAt, count, purpose, guestNames, badge, entryGate }) {
   const subject = `[VMS Monitoring] Tamu Masuk: ${guestName} — ${department} (${visitNumber})`;
   const text = `Monitoring VMS: Tamu ${guestName} (${company || 'Pribadi'}, ${count || 1} orang) telah masuk kawasan pabrik pada ${fmtTime(checkInAt)} WIB menuju ${department} (PIC: ${picName || '-'}).`;
   const html = renderLayout({
@@ -352,13 +356,14 @@ export function managementArrivalEmail({ guestName, company, department, picName
       { label: 'PIC Dituju', value: picName || '-' },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
-      { label: 'Lokasi Area', value: 'POS 1' }
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
+      { label: 'Lokasi Area', value: entryGate || 'POS 1' }
     ]
   });
   return { subject, text, html };
 }
 
-export function managementDepartureEmail({ guestName, company, department, picName, visitNumber, checkInAt, checkOutAt, count, purpose, guestNames, badge }) {
+export function managementDepartureEmail({ guestName, company, department, picName, visitNumber, checkInAt, checkOutAt, count, purpose, guestNames, badge, entryGate }) {
   const dur = formatDuration(checkInAt, checkOutAt);
   const subject = `[VMS Monitoring] Tamu Keluar: ${guestName} — ${department} (${visitNumber})`;
   const text = `Monitoring VMS: Tamu ${guestName} (${company || 'Pribadi'}, ${count || 1} orang) telah check-out pada ${fmtTime(checkOutAt)} WIB (durasi ${dur}).`;
@@ -377,9 +382,10 @@ export function managementDepartureEmail({ guestName, company, department, picNa
       { label: 'PIC Dituju', value: picName || '-' },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
       { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
       { label: 'Durasi Total', value: dur },
-      { label: 'Lokasi Area', value: 'POS 1' }
+      { label: 'Lokasi Area', value: entryGate || 'POS 1' }
     ]
   });
   return { subject, text, html };
@@ -396,7 +402,8 @@ export function sheInductionAlertEmail({
   workDescription,
   checkInAt,
   badge,
-  sheUrl
+  sheUrl,
+  entryGate
 }) {
   const subject = `[VMS K3 / SHE] Wajib Safety Induction: ${guestName} (${visitNumber})`;
   const text = `Notifikasi K3 Tim SHE: Tamu pekerjaan lapangan ${guestName} (${company || 'Pribadi'}) telah check-in pada ${fmtTime(checkInAt)} WIB dan memerlukan Safety Induction. Pekerjaan: ${workDescription || 'Pekerjaan Area Pabrik'}. Konfirmasi: ${sheUrl || ''}`;
@@ -413,6 +420,7 @@ export function sheInductionAlertEmail({
       { label: 'PIC Dituju', value: picName || '-' },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Rencana Pekerjaan', value: workDescription || 'Pekerjaan di Area Pabrik / Lapangan' },
+      { label: 'Lokasi Masuk', value: entryGate || 'POS 1' },
       { label: 'Waktu Check-In', value: `${fmtTime(checkInAt)} WIB` },
       { label: 'Status K3', value: 'Wajib Safety Induction (Sistem SHE)' }
     ],
@@ -454,6 +462,7 @@ export function sheDepartureAlertEmail({
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Rencana Pekerjaan', value: workDescription || 'Pekerjaan di Area Pabrik / Lapangan' },
       { label: 'Waktu Masuk', value: `${fmtTime(checkInAt)} WIB` },
+      { label: 'Gerbang Masuk', value: entryGate || 'POS 1' },
       { label: 'Waktu Keluar', value: `${fmtTime(checkOutAt)} WIB` },
       { label: 'Total Durasi', value: dur }
     ],

@@ -202,6 +202,17 @@ function processCheckInBadges(existing, badgeNumber, badges, inputGuestNames) {
   return { finalBadgeNumber, updatedGuestNames };
 }
 
+function resolveEntryGate(entryGate, entryGateOther) {
+  const raw = String(entryGate || '').trim();
+  if (raw === 'POS 2') return 'POS 2';
+  if (raw === 'OTHERS' || raw === 'Others') {
+    const custom = String(entryGateOther || '').trim();
+    return custom || 'Others';
+  }
+  if (raw && raw !== 'POS 1') return raw;
+  return 'POS 1';
+}
+
 function formatVisit(visit, viewer) {
   if (!visit) return null;
   const canSeeContact = ['ADMIN', 'SECURITY'].includes(viewer?.role);
@@ -260,6 +271,7 @@ function formatVisit(visit, viewer) {
     durationMinutes,
     passToken: (checkOutToken || checkInToken)?.token || null,
     destinationArea: visit.destinationArea || 'OFFICE',
+    entryGate: visit.entryGate || 'POS 1',
     workDescription: visit.workDescription || null,
     requiresInduction: !!visit.requiresInduction,
     inductionStatus:
@@ -349,7 +361,8 @@ async function notifyCheckIn(visit, req) {
         guestNames: visit.guestNames,
         requiresInduction: !!visit.requiresInduction,
         inductionStatus: visit.inductionStatus,
-        workDescription: visit.workDescription
+        workDescription: visit.workDescription,
+        entryGate: visit.entryGate || 'POS 1'
       })
     });
   }
@@ -367,7 +380,8 @@ async function notifyCheckIn(visit, req) {
       guestNames: visit.guestNames,
       requiresInduction: !!visit.requiresInduction,
       inductionStatus: visit.inductionStatus,
-      workDescription: visit.workDescription
+      workDescription: visit.workDescription,
+      entryGate: visit.entryGate || 'POS 1'
     });
     notifyEmail({
       visitId: visit.id,
@@ -388,7 +402,8 @@ async function notifyCheckIn(visit, req) {
     checkInAt: visit.checkInAt,
     count: visit.numberOfVisitors,
     guestNames: visit.guestNames,
-    badge: visit.badgeNumber
+    badge: visit.badgeNumber,
+    entryGate: visit.entryGate || 'POS 1'
   };
   const mgmtMailTpl = mailTpl.managementArrivalEmail(mgmtPayload);
   mgmt.forEach((m) => {
@@ -453,7 +468,8 @@ async function notifyCheckIn(visit, req) {
         workDescription: visit.workDescription,
         checkInAt: visit.checkInAt,
         badge: visit.badgeNumber,
-        sheUrl: sheInductionUrl(visit.visitNumber, req)
+        sheUrl: sheInductionUrl(visit.visitNumber, req),
+        entryGate: visit.entryGate || 'POS 1'
       };
 
       phoneRecipients.forEach((phone) => {
@@ -573,7 +589,8 @@ async function notifyCheckOut(visit) {
     checkOutAt: visit.checkOutAt,
     count: visit.numberOfVisitors,
     guestNames: visit.guestNames,
-    badge: visit.badgeNumber
+    badge: visit.badgeNumber,
+    entryGate: visit.entryGate || 'POS 1'
   };
   const mgmtOutMailTpl = mailTpl.managementDepartureEmail(mgmtOutPayload);
   mgmt.forEach((m) => {
@@ -872,6 +889,8 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       guestNames,
       vehiclePlate,
       destinationArea,
+      entryGate,
+      entryGateOther,
       workDescription
     } = req.body || {};
 
@@ -1003,6 +1022,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         vehiclePlate: vehiclePlate ? String(vehiclePlate).trim().toUpperCase() : null,
         identityPhoto: finalPhoto,
         destinationArea: isPlantWork ? 'PLANT_WORK' : 'OFFICE',
+        entryGate: resolveEntryGate(entryGate, entryGateOther),
         workDescription: isPlantWork && workDescription ? String(workDescription).trim() : null,
         requiresInduction: isPlantWork,
         inductionStatus: isPlantWork ? 'WAITING_INDUCTION' : 'NOT_REQUIRED',
@@ -1147,6 +1167,7 @@ publicRouter.get('/pass/:token', async (req, res) => {
       action,
       pics,
       destinationArea: visit.destinationArea || 'OFFICE',
+      entryGate: visit.entryGate || 'POS 1',
       workDescription: visit.workDescription || null,
       requiresInduction: !!visit.requiresInduction,
       inductionStatus:
@@ -1352,6 +1373,8 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
       guestNames,
       vehiclePlate,
       destinationArea,
+      entryGate,
+      entryGateOther,
       workDescription
     } = req.body || {};
 
@@ -1466,6 +1489,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         guestNames: parsedVisitors.guestNames,
         vehiclePlate: vehiclePlate ? String(vehiclePlate).trim().toUpperCase() : null,
         destinationArea: isPlantWork ? 'PLANT_WORK' : 'OFFICE',
+        entryGate: resolveEntryGate(entryGate, entryGateOther),
         workDescription: isPlantWork && workDescription ? String(workDescription).trim() : null,
         requiresInduction: isPlantWork,
         inductionStatus: isPlantWork ? 'WAITING_INDUCTION' : 'NOT_REQUIRED',

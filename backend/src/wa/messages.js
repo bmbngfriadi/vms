@@ -196,7 +196,7 @@ ${FOOTER}`;
 /**
  * 5. PIC: tamunya sudah masuk.
  */
-export function picGuestArrived({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames, requiresInduction, inductionStatus, workDescription }) {
+export function picGuestArrived({ picName, guestName, company, department, visitNumber, checkInAt, badge, purpose, guestNames, requiresInduction, inductionStatus, workDescription, entryGate }) {
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
   const needsInduction = requiresInduction && inductionStatus !== 'COMPLETED';
   const inductionNotice = needsInduction
@@ -219,7 +219,8 @@ ${guestField}
 • Departemen: ${department}
 • PIC Dituju: *${picName}*
 • Keperluan: ${purpose || '-'}
-• Waktu Masuk: *${fmtTime(checkInAt)} WIB*${needsInduction ? '\n• Status K3: 🔴 *Belum Induction (Belum Diizinkan Bekerja)*' : ''}${inductionNotice}
+• Waktu Masuk: *${fmtTime(checkInAt)} WIB*
+• Gerbang Masuk: *${entryGate || 'POS 1'}*${needsInduction ? '\n• Status K3: 🔴 *Belum Induction (Belum Diizinkan Bekerja)*' : ''}${inductionNotice}
 
 📢 *Tindakan Anda:*
 ${needsInduction ? 'Mohon arahkan/dampingi tamu untuk menyelesaikan Safety Induction bersama Tim SHE sebelum pekerjaan dimulai.' : 'Mohon segera menemui atau berkoordinasi dengan tamu Anda di area lobi resepsionis.'}
@@ -265,7 +266,7 @@ ${FOOTER}`;
 /**
  * 7. Management: ringkasan tamu masuk.
  */
-export function managementArrival({ guestName, company, department, picName, visitNumber, checkInAt, count, purpose, guestNames, badge }) {
+export function managementArrival({ guestName, company, department, picName, visitNumber, checkInAt, count, purpose, guestNames, badge, entryGate }) {
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
   return `🏭 *Semen Merah Putih*
 📍 *Plant Batam — Visitor Management*
@@ -285,7 +286,7 @@ ${guestField}
 • PIC Dituju: ${picName || '-'}
 • Keperluan: ${purpose || '-'}
 • Waktu Masuk: *${fmtTime(checkInAt)} WIB*
-• Lokasi Area: POS 1
+• Lokasi Area: ${entryGate || 'POS 1'}
 
 ${DIVIDER}
 ${FOOTER}`;
@@ -294,7 +295,7 @@ ${FOOTER}`;
 /**
  * 8. Management: ringkasan tamu keluar.
  */
-export function managementDeparture({ guestName, company, department, picName, visitNumber, checkInAt, checkOutAt, count, purpose, guestNames, badge }) {
+export function managementDeparture({ guestName, company, department, picName, visitNumber, checkInAt, checkOutAt, count, purpose, guestNames, badge, entryGate }) {
   const mins = Math.max(0, Math.round((new Date(checkOutAt) - new Date(checkInAt)) / 60000));
   const dur = `${Math.floor(mins / 60)} jam ${mins % 60} menit`;
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
@@ -318,7 +319,7 @@ ${guestField}
 • Waktu Masuk: ${fmtTime(checkInAt)} WIB
 • Waktu Keluar: *${fmtTime(checkOutAt)} WIB*
 • Durasi Total: *${dur}*
-• Lokasi Area: POS 1
+• Lokasi Area: ${entryGate || 'POS 1'}
 
 ${DIVIDER}
 ${FOOTER}`;
@@ -338,7 +339,8 @@ export function sheInductionAlert({
   workDescription,
   checkInAt,
   badge,
-  sheUrl
+  sheUrl,
+  entryGate
 }) {
   const guestField = formatGuestFieldWA(guestNames, guestName, badge);
   const appBase = (process.env.PUBLIC_APP_URL || 'http://localhost').replace(/\/+$/, '');
@@ -361,7 +363,7 @@ ${guestField}
 • PIC Dituju: *${picName || '-'}*
 • Keperluan: ${purpose || '-'}
 • Rencana Pekerjaan: *${workDescription || 'Pekerjaan di Area Pabrik / Lapangan'}*
-• Lokasi Masuk: POS 1 Security
+• Lokasi Masuk: ${entryGate || 'POS 1'} Security
 • Waktu Check-In: *${fmtTime(checkInAt)} WIB*
 • Status K3: 🟡 *Wajib Safety Induction (Sistem SHE)*
 

@@ -412,6 +412,13 @@ export const EXACT_ID_TO_ZH = {
   'pratinjau hasil pesan per user': '按用户预览消息效果',
   'blasting berhasil masuk antrian pengiriman!': '群发已成功加入发送队列！',
 
+  // === Gerbang POS Masuk ===
+  'gerbang pos masuk *': '入厂岗亭通道 *',
+  'gerbang pos masuk': '入厂岗亭通道',
+  'others': '其他',
+  'masukkan nama gerbang / pos masuk...': '请输入岗亭或入口名称…',
+  'nama gerbang pos masuk (others) wajib diisi.': '请填写自定义入厂岗亭名称（其他）。',
+
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': '可用作邮箱之外的备用登录账号。',
   'digunakan untuk menerima otp & notifikasi sistem.': '用于接收 OTP 验证码和系统通知。',

@@ -312,7 +312,8 @@ router.post(
         workDescription: visit.workDescription,
         checkInAt: visit.checkInAt || visit.createdAt,
         badge: visit.badgeNumber,
-        sheUrl: sheInductionUrl(visit.visitNumber, req)
+        sheUrl: sheInductionUrl(visit.visitNumber, req),
+        entryGate: visit.entryGate || 'POS 1'
       };
 
       const messageText = msg.sheInductionAlert(alertPayload);

@@ -416,6 +416,13 @@ export const EXACT_ID_TO_EN = {
   'pratinjau hasil pesan per user': 'Message Preview per User',
   'blasting berhasil masuk antrian pengiriman!': 'Blast queued for delivery successfully!',
 
+  // === Gerbang POS Masuk ===
+  'gerbang pos masuk *': 'Entry Gate *',
+  'gerbang pos masuk': 'Entry Gate',
+  'others': 'Others',
+  'masukkan nama gerbang / pos masuk...': 'Enter gate / entry post name...',
+  'nama gerbang pos masuk (others) wajib diisi.': 'Custom entry gate name (Others) is required.',
+
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': 'Can be used as an alternative login identifier.',
   'digunakan untuk menerima otp & notifikasi sistem.': 'Used to receive OTPs & system notifications.',

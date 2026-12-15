@@ -137,6 +137,7 @@ model Visit {
 
   // Area & Safety Induction SHE
   destinationArea  String      @default("OFFICE") @map("destination_area")
+  entryGate        String      @default("POS 1") @map("entry_gate")
   workDescription  String?     @map("work_description")
   requiresInduction Boolean    @default(false) @map("requires_induction")
   inductionStatus  String      @default("NOT_REQUIRED") @map("induction_status")

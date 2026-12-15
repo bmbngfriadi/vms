@@ -581,6 +581,7 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, on
             )
           }
         />
+        <Row label="Gerbang POS Masuk" value={visit.entryGate || 'POS 1'} />
         {visit.workDescription && <Row label="Rincian Kerja" value={visit.workDescription} />}
         {visit.requiresInduction && (
           <Row
@@ -701,6 +702,8 @@ function CreateModal({ user, onClose, onCreated }) {
     picUserId: user?.role === 'ADMIN' ? '' : user?.id || '',
     purpose: '',
     destinationArea: 'OFFICE',
+    entryGate: 'POS 1',
+    entryGateOther: '',
     workDescription: '',
     scheduledDate: todayISO(),
     expectedTime: '09:00',
@@ -909,6 +912,11 @@ function CreateModal({ user, onClose, onCreated }) {
 
     if (form.destinationArea === 'PLANT_WORK' && !(form.workDescription || '').trim()) {
       setError('Untuk kunjungan area pabrik/lapangan, rincian pekerjaan wajib diisi.');
+      return;
+    }
+
+    if (form.entryGate === 'OTHERS' && !(form.entryGateOther || '').trim()) {
+      setError('Nama Gerbang POS Masuk (Others) wajib diisi.');
       return;
     }
 
@@ -1263,6 +1271,40 @@ function CreateModal({ user, onClose, onCreated }) {
                   required
                 />
               </div>
+            )}
+          </div>
+
+          {/* Gerbang POS Masuk */}
+          <div className="sm:col-span-2 w-full min-w-0 space-y-2">
+            <label className="label mb-1">Gerbang POS Masuk *</label>
+            <div className="grid grid-cols-3 gap-2.5">
+              {[
+                { value: 'POS 1', label: 'POS 1' },
+                { value: 'POS 2', label: 'POS 2' },
+                { value: 'OTHERS', label: 'Others' }
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => setForm((c) => ({ ...c, entryGate: opt.value }))}
+                  className={`p-3 rounded-xl border text-center text-xs font-bold transition-all ${
+                    form.entryGate === opt.value
+                      ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500 text-brand-700 dark:text-brand-300'
+                      : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {form.entryGate === 'OTHERS' && (
+              <input
+                className="input text-xs mt-2"
+                placeholder="Masukkan nama gerbang / pos masuk..."
+                value={form.entryGateOther}
+                onChange={set('entryGateOther')}
+                required
+              />
             )}
           </div>
           <div className="w-full min-w-0">
