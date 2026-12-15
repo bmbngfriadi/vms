@@ -425,6 +425,8 @@ export const EXACT_ID_TO_EN = {
   'total 7 hari:': '7-day total:',
   'foto identitas (ktp/sim) sudah tersimpan & terverifikasi secara aman di sistem.':
     'ID photo (KTP/SIM) is securely stored and verified in the system.',
+  'riwayat kunjungan terakhir': 'Last Visit History',
+  'keperluan terakhir:': 'Last Purpose:',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': 'Can be used as an alternative login identifier.',

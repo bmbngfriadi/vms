@@ -421,6 +421,8 @@ export const EXACT_ID_TO_ZH = {
   'total 7 hari:': '近7天总计：',
   'foto identitas (ktp/sim) sudah tersimpan & terverifikasi secara aman di sistem.':
     '证件照（身份证/驾照）已在系统中安全保存并完成核验。',
+  'riwayat kunjungan terakhir': '最近一次访问记录',
+  'keperluan terakhir:': '上次来访事由：',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': '可用作邮箱之外的备用登录账号。',

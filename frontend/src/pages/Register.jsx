@@ -19,9 +19,10 @@ import {
   RefreshCw,
   Users,
   ShieldAlert,
-  HardHat
+  HardHat,
+  History
 } from 'lucide-react';
-import { endpoints, errMsg } from '../lib/api.js';
+import { endpoints, errMsg, fmtDate } from '../lib/api.js';
 import IdentityPhotoCapture from '../components/IdentityPhotoCapture.jsx';
 import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
 import { useTheme } from '../lib/theme.jsx';
@@ -69,6 +70,7 @@ export default function Register() {
   const [useExistingPhoto, setUseExistingPhoto] = useState(true);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [previewPhotoModal, setPreviewPhotoModal] = useState(false);
+  const lastLookupRef = useRef('');
 
   useEffect(() => {
     endpoints
@@ -77,45 +79,80 @@ export default function Register() {
       .catch(() => setError(t('register.error_load_dept', 'Gagal memuat daftar departemen. Periksa koneksi.')));
   }, [t]);
 
-  // Auto-lookup database: jika nama lengkap dan nomor WhatsApp cocok dengan database,
-  // tampilkan foto identitas dan data KTP tamu yang tersimpan tanpa perlu foto ulang.
+  // Auto-lookup database: jika nama lengkap dan (nomor WhatsApp ATAU email) cocok dengan database,
+  // panggil data lama & riwayat kunjungan terakhir secara otomatis (tetap aman tanpa ekspos foto KTP/NIK mentah).
   useEffect(() => {
     const trimmedName = (form.fullName || '').trim().toLowerCase();
     const cleanPhone = (form.phone || '').replace(/\D/g, '');
+    const trimmedEmail = (form.email || '').trim().toLowerCase();
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
 
-    if (trimmedName.length < 3 || cleanPhone.length < 8) {
+    if (trimmedName.length < 3 || (cleanPhone.length < 8 && !hasValidEmail)) {
       if (returningVisitor) {
         setReturningVisitor(null);
         setUseExistingPhoto(false);
-        setForm((curr) => ({ ...curr, identityPhoto: '' }));
+        lastLookupRef.current = '';
       }
       return;
     }
+
+    const lookupKey = `${trimmedName}|${cleanPhone}|${hasValidEmail ? trimmedEmail : ''}`;
+    if (lastLookupRef.current === lookupKey) return;
 
     const timer = setTimeout(async () => {
       setLookupLoading(true);
       try {
         const res = await endpoints.publicLookupVisitor({
           fullName: form.fullName,
-          phone: form.phone
+          phone: cleanPhone.length >= 8 ? form.phone : undefined,
+          email: hasValidEmail ? trimmedEmail : undefined
         });
 
-        if (res?.found && res?.visitor?.hasSavedIdentity) {
-          setReturningVisitor(res.visitor);
-          setUseExistingPhoto(true);
-          setForm((curr) => ({
-            ...curr,
-            company: curr.company || res.visitor.company || ''
-          }));
+        if (res?.found && res?.visitor) {
+          const v = res.visitor;
+          const lv = v.lastVisit || null;
+          lastLookupRef.current = `${(v.fullName || '').trim().toLowerCase()}|${(v.phone || '').replace(/\D/g, '')}|${(v.email || '').trim().toLowerCase()}`;
+          setReturningVisitor(v);
+          setUseExistingPhoto(Boolean(v.hasSavedIdentity));
+
+          const gateVal = lv?.entryGate || 'POS 1';
+          const isStandardGate = gateVal === 'POS 1' || gateVal === 'POS 2';
+
+          setForm((curr) => {
+            const nextCount = lv?.numberOfVisitors || curr.numberOfVisitors || 1;
+            const nextGuests = Array.isArray(lv?.guestNames) && lv.guestNames.length > 0
+              ? lv.guestNames.map((g, idx) => ({
+                  ...emptyGuestEntry(),
+                  name: idx === 0 ? (curr.fullName || g.name || '') : (g.name || '')
+                }))
+              : curr.guestNames;
+
+            return {
+              ...curr,
+              phone: curr.phone || v.phone || '',
+              email: curr.email || v.email || '',
+              company: curr.company || v.company || '',
+              departmentId: curr.departmentId || lv?.departmentId || '',
+              picUserId: curr.picUserId || lv?.picUserId || '',
+              purpose: curr.purpose || lv?.purpose || '',
+              destinationArea: lv?.destinationArea || curr.destinationArea || 'OFFICE',
+              workDescription: curr.workDescription || lv?.workDescription || '',
+              entryGate: isStandardGate ? gateVal : 'OTHERS',
+              entryGateOther: isStandardGate ? '' : gateVal,
+              vehiclePlate: curr.vehiclePlate || lv?.vehiclePlate || '',
+              numberOfVisitors: nextCount,
+              guestNames: nextGuests
+            };
+          });
+
+          if (lv?.departmentId) {
+            endpoints.publicPics(lv.departmentId).then(setPics).catch(() => {});
+          }
         } else {
-          // Jika nama atau nomor WA tidak cocok dengan database
           if (returningVisitor) {
             setReturningVisitor(null);
             setUseExistingPhoto(false);
-            setForm((curr) => ({
-              ...curr,
-              identityPhoto: ''
-            }));
+            lastLookupRef.current = '';
           }
         }
       } catch (err) {
@@ -126,7 +163,7 @@ export default function Register() {
     }, 450);
 
     return () => clearTimeout(timer);
-  }, [form.fullName, form.phone]);
+  }, [form.fullName, form.phone, form.email]);
 
   const set = (k) => (e) => {
     let val = e.target.value;
@@ -585,15 +622,17 @@ export default function Register() {
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPhotoModal(true)}
-                            className="btn-ghost text-xs p-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1"
-                            title="Lihat foto"
-                          >
-                            <Eye size={14} />
-                            <span className="hidden sm:inline">Lihat</span>
-                          </button>
+                          {form.identityPhoto && (
+                            <button
+                              type="button"
+                              onClick={() => setPreviewPhotoModal(true)}
+                              className="btn-ghost text-xs p-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1"
+                              title="Lihat foto"
+                            >
+                              <Eye size={14} />
+                              <span className="hidden sm:inline">Lihat</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => {
@@ -608,6 +647,30 @@ export default function Register() {
                           </button>
                         </div>
                       </div>
+
+                      {returningVisitor?.lastVisit && (
+                        <div className="bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100">
+                              <History size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                              <span>Riwayat Kunjungan Terakhir</span>
+                            </div>
+                            <span className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              {returningVisitor.lastVisit.visitNumber} · {fmtDate(returningVisitor.lastVisit.createdAt)}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
+                            <div><span className="text-slate-400">Instansi:</span> <b>{returningVisitor.company || '-'}</b></div>
+                            <div><span className="text-slate-400">Departemen:</span> <b>{returningVisitor.lastVisit.departmentName || '-'}</b></div>
+                            <div><span className="text-slate-400">PIC Dituju:</span> <b>{returningVisitor.lastVisit.picName || '-'}</b></div>
+                            <div><span className="text-slate-400">Gerbang Masuk:</span> <b>{returningVisitor.lastVisit.entryGate || 'POS 1'}</b></div>
+                            <div className="sm:col-span-2"><span className="text-slate-400">Keperluan Terakhir:</span> <b>{returningVisitor.lastVisit.purpose || '-'}</b></div>
+                          </div>
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 leading-snug pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
+                            Data tujuan di bawah telah diisi otomatis dari kunjungan terakhir. Jika tujuan sama, langsung klik <b>Kirim Pendaftaran</b>; jika berubah, silakan ubah manual kolom tujuan di bawah.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="space-y-2">

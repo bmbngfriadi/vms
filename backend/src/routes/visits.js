@@ -784,31 +784,48 @@ const lookupLimiter = rateLimit({
 
 publicRouter.post('/lookup-visitor', lookupLimiter, async (req, res) => {
   try {
-    const { fullName, phone } = req.body || {};
-    if (!fullName || !phone) {
-      return res.json({ found: false });
-    }
-
-    const cleanPhone = normalizePhone(phone);
-    if (!cleanPhone) {
-      return res.json({ found: false });
-    }
-
-    const cleanInputName = String(fullName).trim().toLowerCase();
+    const { fullName, phone, email } = req.body || {};
+    const cleanInputName = String(fullName || '').trim().toLowerCase();
     if (cleanInputName.length < 2) {
       return res.json({ found: false });
     }
 
+    const cleanPhone = phone ? normalizePhone(phone) : '';
+    const cleanEmail = email ? normalizeEmail(email) : null;
+    if (!cleanPhone && !cleanEmail) {
+      return res.json({ found: false });
+    }
+
+    const contactOR = [];
+    if (cleanPhone) contactOR.push({ phone: cleanPhone });
+    if (cleanEmail) contactOR.push({ email: { equals: cleanEmail, mode: 'insensitive' } });
+
     const visitors = await prisma.visitor.findMany({
       where: {
-        phone: cleanPhone,
+        OR: contactOR,
         visits: { some: {} }
       },
       include: {
         visits: {
           orderBy: { createdAt: 'desc' },
           take: 3,
-          select: { identityPhoto: true, createdAt: true }
+          select: {
+            visitNumber: true,
+            createdAt: true,
+            identityPhoto: true,
+            departmentId: true,
+            department: { select: { id: true, name: true } },
+            picUserId: true,
+            picUser: { select: { id: true, name: true } },
+            picNameManual: true,
+            purpose: true,
+            destinationArea: true,
+            entryGate: true,
+            workDescription: true,
+            vehiclePlate: true,
+            numberOfVisitors: true,
+            guestNames: true
+          }
         }
       }
     });
@@ -826,17 +843,42 @@ publicRouter.post('/lookup-visitor', lookupLimiter, async (req, res) => {
       matched.identityPhoto ||
       null;
 
-    if (!storedPhoto) {
-      return res.json({ found: false });
-    }
+    const latest = matched.visits[0] || null;
+    const safeGuests = latest
+      ? normalizeGuestNames(
+          latest.guestNames,
+          matched.fullName,
+          '',
+          latest.numberOfVisitors || 1
+        ).map((g) => ({ name: g.name, isLeader: g.isLeader }))
+      : [];
 
     return res.json({
       found: true,
       visitor: {
         fullName: matched.fullName,
+        phone: matched.phone || '',
+        email: matched.email || '',
         company: matched.company || '',
-        hasSavedIdentity: true,
-        identityHint: maskIdentity(matched.identityNumber)
+        hasSavedIdentity: Boolean(storedPhoto),
+        identityHint: maskIdentity(matched.identityNumber),
+        lastVisit: latest
+          ? {
+              visitNumber: latest.visitNumber,
+              createdAt: latest.createdAt,
+              departmentId: latest.departmentId || '',
+              departmentName: latest.department?.name || '',
+              picUserId: latest.picUserId || '',
+              picName: latest.picUser?.name || latest.picNameManual || '',
+              purpose: latest.purpose || '',
+              destinationArea: latest.destinationArea || 'OFFICE',
+              entryGate: latest.entryGate || 'POS 1',
+              workDescription: latest.workDescription || '',
+              vehiclePlate: latest.vehiclePlate || '',
+              numberOfVisitors: latest.numberOfVisitors || 1,
+              guestNames: safeGuests
+            }
+          : null
       }
     });
   } catch (err) {
@@ -972,9 +1014,13 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
 
     const cleanName = String(fullName).trim().toLowerCase();
 
-    // Verifikasi apakah tamu sudah pernah berkunjung sebelumnya dengan nama & WA sama
+    // Verifikasi apakah tamu sudah pernah berkunjung sebelumnya dengan nama & WA atau Email sama
+    const contactMatchOR = [{ phone: cleanPhone }];
+    if (cleanEmail) {
+      contactMatchOR.push({ email: { equals: cleanEmail, mode: 'insensitive' } });
+    }
     const existingVisitors = await prisma.visitor.findMany({
-      where: { phone: cleanPhone },
+      where: { OR: contactMatchOR },
       include: {
         visits: {
           orderBy: { createdAt: 'desc' },
@@ -1489,9 +1535,13 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
 
     const cleanName = String(fullName).trim().toLowerCase();
 
-    // Verifikasi apakah tamu sudah pernah berkunjung sebelumnya dengan nama & WA sama
+    // Verifikasi apakah tamu sudah pernah berkunjung sebelumnya dengan nama & WA atau Email sama
+    const contactMatchOR = [{ phone: cleanPhone }];
+    if (cleanEmail) {
+      contactMatchOR.push({ email: { equals: cleanEmail, mode: 'insensitive' } });
+    }
     const existingVisitors = await prisma.visitor.findMany({
-      where: { phone: cleanPhone },
+      where: { OR: contactMatchOR },
       include: {
         visits: {
           orderBy: { createdAt: 'desc' },
