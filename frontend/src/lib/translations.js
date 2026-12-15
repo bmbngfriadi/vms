@@ -432,6 +432,8 @@ export const EXACT_ID_TO_EN = {
   'barcode check-out tamu': 'Guest Check-Out Barcode',
   'qr check-out tamu (tunjukkan / screenshot)': 'Guest Check-Out QR (Show / Screenshot)',
   'simpan qr check-out': 'Save Check-Out QR',
+  'nonaktifkan semua': 'Disable All',
+  'aktifkan semua': 'Enable All',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': 'Can be used as an alternative login identifier.',

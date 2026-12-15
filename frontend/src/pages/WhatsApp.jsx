@@ -228,6 +228,34 @@ export default function WhatsApp() {
     }
   };
 
+  const toggleRecipient = async (r) => {
+    try {
+      const updated = await endpoints.updateRecipient(r.id, { isActive: !r.isActive });
+      setRecipients((prev) => prev.map((item) => (item.id === r.id ? updated : item)));
+    } catch (err) {
+      customAlert({
+        title: 'Gagal Memperbarui Status',
+        message: errMsg(err),
+        type: 'error'
+      });
+    }
+  };
+
+  const toggleAllRecipients = async (active) => {
+    try {
+      const targets = recipients.filter((r) => Boolean(r.isActive) !== active);
+      await Promise.all(targets.map((r) => endpoints.updateRecipient(r.id, { isActive: active })));
+      const fresh = await endpoints.recipients();
+      setRecipients(fresh);
+    } catch (err) {
+      customAlert({
+        title: 'Gagal Memperbarui Status',
+        message: errMsg(err),
+        type: 'error'
+      });
+    }
+  };
+
   const removeRecipient = async (id) => {
     const ok = await confirm({
       title: 'Hapus Penerima Notifikasi',
@@ -431,35 +459,99 @@ export default function WhatsApp() {
         </div>
 
         <div className="card p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {t('wa.recipients_title', 'Penerima Notifikasi Management')}
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Nomor-nomor ini menerima laporan setiap tamu masuk dan keluar.
-          </p>
-
-          <div className="mt-4 space-y-2">
-            {recipients.map((r) => (
-              <div
-                key={r.id}
-                className="flex items-center justify-between rounded-md border border-slate-200 dark:border-slate-800 px-3 py-2 bg-slate-50/50 dark:bg-slate-800/40"
-              >
-                <div>
-                  <div className="text-sm font-medium text-slate-800 dark:text-slate-200">{r.name}</div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {[r.title, r.phone, r.email].filter(Boolean).join(' · ')}
-                  </div>
-                </div>
-                {isAdmin && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                {t('wa.recipients_title', 'Penerima Notifikasi Management')}
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Nomor-nomor ini menerima laporan setiap tamu masuk dan keluar.
+              </p>
+            </div>
+            {isAdmin && recipients.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {recipients.some((r) => r.isActive) ? (
                   <button
-                    className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 p-1"
-                    onClick={() => removeRecipient(r.id)}
+                    type="button"
+                    onClick={() => toggleAllRecipients(false)}
+                    className="btn-ghost text-[11px] py-1.5 px-2.5 min-h-[32px] rounded-lg font-semibold text-amber-700 dark:text-amber-300"
+                    title="Nonaktifkan sementara seluruh penerima management"
                   >
-                    <Trash2 size={15} />
+                    Nonaktifkan Semua
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => toggleAllRecipients(true)}
+                    className="btn-ghost text-[11px] py-1.5 px-2.5 min-h-[32px] rounded-lg font-semibold text-emerald-700 dark:text-emerald-300"
+                    title="Aktifkan kembali seluruh penerima management"
+                  >
+                    Aktifkan Semua
                   </button>
                 )}
               </div>
-            ))}
+            )}
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {recipients.map((r) => {
+              const active = r.isActive !== false;
+              return (
+                <div
+                  key={r.id}
+                  className={`flex items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 px-3.5 py-2.5 bg-slate-50/50 dark:bg-slate-800/40 transition-opacity ${
+                    active ? '' : 'opacity-60'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{r.name}</span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          active
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900/50'
+                            : 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-neutral-900 dark:text-neutral-400 dark:border-neutral-800'
+                        }`}
+                      >
+                        {active ? 'Aktif' : 'Nonaktif'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {[r.title, r.phone, r.email].filter(Boolean).join(' · ')}
+                    </div>
+                  </div>
+                  {isAdmin && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={active}
+                        onClick={() => toggleRecipient(r)}
+                        title={active ? 'Nonaktifkan sementara penerima ini' : 'Aktifkan penerima ini'}
+                        className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                          active
+                            ? 'bg-emerald-500 dark:bg-emerald-600'
+                            : 'bg-slate-300 dark:bg-neutral-700'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                            active ? 'translate-x-6' : 'translate-x-1'
+                          }`}
+                        />
+                      </button>
+                      <button
+                        className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 p-1"
+                        onClick={() => removeRecipient(r.id)}
+                        title="Hapus penerima"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {recipients.length === 0 && (
               <p className="text-xs text-slate-400 dark:text-slate-500 py-2">Belum ada penerima terdaftar.</p>
             )}

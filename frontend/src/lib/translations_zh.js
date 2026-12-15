@@ -428,6 +428,8 @@ export const EXACT_ID_TO_ZH = {
   'barcode check-out tamu': '访客出厂二维码',
   'qr check-out tamu (tunjukkan / screenshot)': '访客出厂二维码（出示 / 截图保存）',
   'simpan qr check-out': '保存出厂二维码',
+  'nonaktifkan semua': '全部停用',
+  'aktifkan semua': '全部启用',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': '可用作邮箱之外的备用登录账号。',
