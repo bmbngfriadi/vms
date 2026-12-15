@@ -336,37 +336,39 @@ export default function Shell() {
             <span className="truncate max-w-full">{t('nav.visits_short', 'Kunjungan')}</span>
           </NavLink>
 
-          {/* 3. TOMBOL SCAN FLOATING DI TENGAH HALAMAN (DIPERBESAR & PROMINENT) */}
-          <div className="flex-1 flex flex-col items-center justify-center">
-            <NavLink
-              to="/scan"
-              className={({ isActive }) =>
-                `flex flex-col items-center justify-center -mt-6 sm:-mt-7 group select-none ${
-                  isActive ? 'scale-105' : 'active:scale-90 transition-transform'
-                }`
-              }
-              title="Scan Barcode Tamu"
-            >
-              <div
-                className={`w-14 h-14 sm:w-15 sm:h-15 rounded-full bg-gradient-to-tr from-brand-600 via-brand-500 to-rose-500 text-white flex items-center justify-center shadow-xl ring-4 ring-white dark:ring-slate-900 transition-all ${
-                  location.pathname === '/scan'
-                    ? 'shadow-brand-600/70 ring-brand-100 dark:ring-brand-950 scale-105'
-                    : 'shadow-brand-600/40 group-hover:shadow-brand-600/60'
-                }`}
+          {/* 3. TOMBOL SCAN FLOATING DI TENGAH HALAMAN (Hanya tampil jika user memiliki akses fitur page.scan) */}
+          {can('page.scan') && (
+            <div className="flex-1 flex flex-col items-center justify-center">
+              <NavLink
+                to="/scan"
+                className={({ isActive }) =>
+                  `flex flex-col items-center justify-center -mt-6 sm:-mt-7 group select-none ${
+                    isActive ? 'scale-105' : 'active:scale-90 transition-transform'
+                  }`
+                }
+                title="Scan Barcode Tamu"
               >
-                <ScanLine size={28} strokeWidth={2.4} />
-              </div>
-              <span
-                className={`text-[10px] font-extrabold mt-0.5 tracking-tight drop-shadow-xs transition-colors ${
-                  location.pathname === '/scan'
-                    ? 'text-brand-600 dark:text-brand-400'
-                    : 'text-slate-700 dark:text-slate-300 group-hover:text-brand-600'
-                }`}
-              >
-                Scan
-              </span>
-            </NavLink>
-          </div>
+                <div
+                  className={`w-14 h-14 sm:w-15 sm:h-15 rounded-full bg-gradient-to-tr from-brand-600 via-brand-500 to-rose-500 text-white flex items-center justify-center shadow-xl ring-4 ring-white dark:ring-slate-900 transition-all ${
+                    location.pathname === '/scan'
+                      ? 'shadow-brand-600/70 ring-brand-100 dark:ring-brand-950 scale-105'
+                      : 'shadow-brand-600/40 group-hover:shadow-brand-600/60'
+                  }`}
+                >
+                  <ScanLine size={28} strokeWidth={2.4} />
+                </div>
+                <span
+                  className={`text-[10px] font-extrabold mt-0.5 tracking-tight drop-shadow-xs transition-colors ${
+                    location.pathname === '/scan'
+                      ? 'text-brand-600 dark:text-brand-400'
+                      : 'text-slate-700 dark:text-slate-300 group-hover:text-brand-600'
+                  }`}
+                >
+                  Scan
+                </span>
+              </NavLink>
+            </div>
+          )}
 
           {/* 4. Laporan */}
           <NavLink
