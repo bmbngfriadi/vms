@@ -257,7 +257,8 @@ export default function Scan() {
         checkOutQrDataUrl: data.checkOutQrDataUrl,
         visitNumber: data.visitNumber,
         visitorName: data.visitorName,
-        badgeNumber: badgeSummary
+        badgeNumber: badgeSummary,
+        checkInAt: data.checkInAt
       });
       setResult(null);
       setCode('');
@@ -461,7 +462,8 @@ export default function Scan() {
                         qrDataUrl: success.checkOutQrDataUrl,
                         visitNumber: success.visitNumber,
                         visitorName: success.visitorName,
-                        badgeNumber: success.badgeNumber
+                        badgeNumber: success.badgeNumber,
+                        checkInAt: success.checkInAt
                       })
                     }
                     className="btn-primary text-xs py-2 px-4 rounded-xl"

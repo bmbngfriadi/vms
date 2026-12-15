@@ -94,7 +94,8 @@ export default function Register() {
                 qrDataUrl: d.checkOutQrDataUrl,
                 visitNumber: d.visitNumber,
                 visitorName: d.visitorName,
-                badgeNumber: d.badgeNumber
+                badgeNumber: d.badgeNumber,
+                checkInAt: d.checkInAt
               });
             }
           }
@@ -454,7 +455,8 @@ export default function Register() {
                       qrDataUrl: checkOutPass.checkOutQrDataUrl,
                       visitNumber: checkOutPass.visitNumber || result.visitNumber,
                       visitorName: checkOutPass.visitorName || form.fullName,
-                      badgeNumber: checkOutPass.badgeNumber
+                      badgeNumber: checkOutPass.badgeNumber,
+                      checkInAt: checkOutPass.checkInAt
                     })
                   }
                   className="btn-primary w-full py-3 rounded-xl text-xs sm:text-sm font-bold shadow-sm"

@@ -2,7 +2,7 @@
  * Membuat gambar PNG kartu QR Check-Out beresolusi tinggi (720x920)
  * agar tamu mudah menyimpan ke galeri HP / folder Unduhan dan menunjukkannya ke Security saat keluar.
  */
-export async function buildCheckOutPassPngDataUrl({ qrDataUrl, visitNumber, visitorName, badgeNumber }) {
+export async function buildCheckOutPassPngDataUrl({ qrDataUrl, visitNumber, visitorName, badgeNumber, checkInAt }) {
   if (!qrDataUrl) return null;
 
   const img = new Image();
@@ -14,7 +14,7 @@ export async function buildCheckOutPassPngDataUrl({ qrDataUrl, visitNumber, visi
   });
 
   const W = 720;
-  const H = 920;
+  const H = 960;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -42,22 +42,39 @@ export async function buildCheckOutPassPngDataUrl({ qrDataUrl, visitNumber, visi
   // Nama & No Kunjungan
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 30px Poppins, Arial, sans-serif';
-  ctx.fillText(String(visitorName || 'Tamu').slice(0, 30), W / 2, 210);
+  ctx.fillText(String(visitorName || 'Tamu').slice(0, 30), W / 2, 205);
 
   ctx.fillStyle = '#b52025';
   ctx.font = 'bold 24px monospace';
-  ctx.fillText(String(visitNumber || '-'), W / 2, 248);
+  ctx.fillText(String(visitNumber || '-'), W / 2, 242);
+
+  // Tanggal & Jam Check-In
+  const checkInDateObj = checkInAt ? new Date(checkInAt) : new Date();
+  const checkInLabel = !isNaN(checkInDateObj.getTime())
+    ? checkInDateObj.toLocaleString('id-ID', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta'
+      }) + ' WIB'
+    : '-';
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = '600 18px Poppins, Arial, sans-serif';
+  ctx.fillText(`Check-In: ${checkInLabel}`, W / 2, 278);
 
   if (badgeNumber) {
     ctx.fillStyle = '#475569';
-    ctx.font = '600 19px Poppins, Arial, sans-serif';
-    ctx.fillText(`No. Badge: ${badgeNumber}`, W / 2, 282);
+    ctx.font = '600 18px Poppins, Arial, sans-serif';
+    ctx.fillText(`No. Badge: ${badgeNumber}`, W / 2, 308);
   }
 
   // Kotak QR Code
   const qrSize = 440;
   const qrX = (W - qrSize) / 2;
-  const qrY = 315;
+  const qrY = 345;
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 3;
   ctx.strokeRect(qrX - 16, qrY - 16, qrSize + 32, qrSize + 32);
@@ -66,10 +83,10 @@ export async function buildCheckOutPassPngDataUrl({ qrDataUrl, visitNumber, visi
   // Instruksi footer
   ctx.fillStyle = '#065f46';
   ctx.font = 'bold 20px Poppins, Arial, sans-serif';
-  ctx.fillText('Tunjukkan barcode ini kepada petugas Security', W / 2, 825);
+  ctx.fillText('Tunjukkan barcode ini kepada petugas Security', W / 2, 860);
   ctx.fillStyle = '#475569';
   ctx.font = 'normal 17px Poppins, Arial, sans-serif';
-  ctx.fillText('saat akan keluar meninggalkan kawasan pabrik.', W / 2, 855);
+  ctx.fillText('saat akan keluar meninggalkan kawasan pabrik.', W / 2, 890);
 
   return canvas.toDataURL('image/png');
 }

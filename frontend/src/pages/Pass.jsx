@@ -56,6 +56,7 @@ export default function Pass() {
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [showQrCard, setShowQrCard] = useState(false);
   const initialLoadedRef = useRef(false);
+  const wasWaitingCheckInRef = useRef(false);
   const autoDownloadedRef = useRef(false);
 
   const load = (silent = false) => {
@@ -105,6 +106,7 @@ export default function Pass() {
 
   useEffect(() => {
     initialLoadedRef.current = false;
+    wasWaitingCheckInRef.current = false;
     autoDownloadedRef.current = false;
     load();
     const id = setInterval(() => load(true), 3500);
@@ -113,16 +115,32 @@ export default function Pass() {
   }, [token]);
 
   useEffect(() => {
-    if (data?.status === 'CHECKED_IN' && data?.checkOutQrDataUrl && !autoDownloadedRef.current) {
+    if (
+      data?.tokenType === 'CHECK_IN' &&
+      ['WAITING_VALIDATION', 'APPROVED'].includes(data?.status)
+    ) {
+      wasWaitingCheckInRef.current = true;
+    }
+
+    // Hanya auto-download sekali di HP tamu saat token CHECK_IN baru saja berubah menjadi CHECKED_IN
+    // (TIDAK pernah auto-download saat petugas Security memindai QR CHECK_OUT).
+    if (
+      data?.tokenType === 'CHECK_IN' &&
+      wasWaitingCheckInRef.current &&
+      data?.status === 'CHECKED_IN' &&
+      data?.checkOutQrDataUrl &&
+      !autoDownloadedRef.current
+    ) {
       autoDownloadedRef.current = true;
       downloadCheckOutPassPng({
         qrDataUrl: data.checkOutQrDataUrl,
         visitNumber: data.visitNumber,
         visitorName: data.visitorName,
-        badgeNumber: data.badgeNumber
+        badgeNumber: data.badgeNumber,
+        checkInAt: data.checkInAt
       });
     }
-  }, [data?.status, data?.checkOutQrDataUrl, data?.visitNumber, data?.visitorName, data?.badgeNumber]);
+  }, [data?.tokenType, data?.status, data?.checkOutQrDataUrl, data?.visitNumber, data?.visitorName, data?.badgeNumber, data?.checkInAt]);
 
   const handleBadgeChange = (idx, value) => {
     setBadgesList((prev) => {
@@ -804,7 +822,8 @@ export default function Pass() {
                           qrDataUrl: data.checkOutQrDataUrl,
                           visitNumber: data.visitNumber,
                           visitorName: data.visitorName,
-                          badgeNumber: data.badgeNumber
+                          badgeNumber: data.badgeNumber,
+                          checkInAt: data.checkInAt
                         })
                       }
                       className="btn-primary w-full py-2.5 rounded-xl text-xs font-bold"
