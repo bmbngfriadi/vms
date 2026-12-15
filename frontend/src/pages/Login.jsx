@@ -40,7 +40,6 @@ export default function Login() {
   const [view, setView] = useState('login');
 
   // Login form
-  const [loginType, setLoginType] = useState('all'); // 'all' | 'email' | 'username' | 'phone'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -125,13 +124,6 @@ export default function Login() {
     }
   };
 
-  const getPlaceholder = () => {
-    if (loginType === 'email') return 'admin@cemindo.com';
-    if (loginType === 'username') return 'admin / security.agus';
-    if (loginType === 'phone') return '0812xxxxxxxx';
-    return t('login.identifier_placeholder', 'Email, username, atau no. WhatsApp');
-  };
-
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip grid grid-cols-1 lg:grid-cols-2 bg-slate-50 dark:bg-slate-950 transition-colors">
       {/* Kolom Kiri: Branding Perusahaan Industri (Clean Look dengan Gradasi Merah Halus) */}
@@ -206,81 +198,23 @@ export default function Login() {
                 {t('login.subtitle', 'Gunakan akun internal yang telah terdaftar.')}
               </p>
 
-              {/* Tabs Pemilihan Pengenal (Email / Username / No. HP) */}
-              <div className="flex p-1 bg-slate-200/70 dark:bg-slate-800 rounded-lg mb-4 text-xs font-semibold">
-                <button
-                  type="button"
-                  onClick={() => setLoginType('all')}
-                  className={`flex-1 py-1.5 rounded-md transition-colors ${loginType === 'all'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                >
-                  {t('login.tab_all', 'Smart')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLoginType('email')}
-                  className={`flex-1 py-1.5 rounded-md transition-colors ${loginType === 'email'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                >
-                  Email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLoginType('username')}
-                  className={`flex-1 py-1.5 rounded-md transition-colors ${loginType === 'username'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                >
-                  Username
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLoginType('phone')}
-                  className={`flex-1 py-1.5 rounded-md transition-colors ${loginType === 'phone'
-                    ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                >
-                  WhatsApp
-                </button>
-              </div>
-
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
                   <label className="label">
-                    {loginType === 'email'
-                      ? 'Email'
-                      : loginType === 'username'
-                        ? 'Username'
-                        : loginType === 'phone'
-                          ? 'Nomor WhatsApp'
-                          : t('login.identifier_label', 'Email / Username / No. HP')}
+                    {t('login.identifier_label', 'Email / Username / No. HP')}
                   </label>
                   <div className="relative">
                     <input
-                      type={loginType === 'email' ? 'email' : 'text'}
+                      type="text"
                       className="input pl-9"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
-                      placeholder={getPlaceholder()}
+                      placeholder={t('login.identifier_placeholder', 'Email, username, atau no. WhatsApp')}
                       autoComplete="username"
                       required
                     />
                     <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                      {loginType === 'email' ? (
-                        <Mail size={15} />
-                      ) : loginType === 'username' ? (
-                        <User size={15} />
-                      ) : loginType === 'phone' ? (
-                        <Phone size={15} />
-                      ) : (
-                        <KeyRound size={15} />
-                      )}
+                      <KeyRound size={15} />
                     </div>
                   </div>
                 </div>
