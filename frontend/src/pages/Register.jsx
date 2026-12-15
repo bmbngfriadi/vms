@@ -166,7 +166,7 @@ export default function Register() {
     const parsed = parseInt(raw, 10);
     if (isNaN(parsed)) return;
 
-    const val = Math.max(1, Math.min(50, parsed));
+    const val = Math.max(1, parsed);
     setForm((curr) => {
       const names = [...(curr.guestNames || [emptyGuestEntry()])].map((g) =>
         typeof g === 'object' && g ? { ...g } : { ...emptyGuestEntry(), name: String(g || '') }
@@ -851,7 +851,6 @@ export default function Register() {
                   <input
                     type="number"
                     min="1"
-                    max="50"
                     required
                     placeholder="1"
                     className="input text-sm py-2.5 px-3 rounded-xl font-bold text-brand-600 dark:text-brand-400"

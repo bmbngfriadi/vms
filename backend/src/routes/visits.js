@@ -54,8 +54,8 @@ function validateIdentityPhoto(photo) {
     return { ok: false, error: 'Format foto identitas harus berupa gambar JPEG, PNG, atau WEBP yang valid' };
   }
   const approxBytes = Math.floor((match[2].length * 3) / 4);
-  if (approxBytes > 5 * 1024 * 1024) {
-    return { ok: false, error: 'Ukuran foto identitas melebihi batas maksimal 5 MB' };
+  if (approxBytes > 10 * 1024 * 1024) {
+    return { ok: false, error: 'Ukuran foto identitas melebihi batas maksimal 10 MB' };
   }
   return { ok: true, value: s };
 }
@@ -113,7 +113,7 @@ export function normalizeGuestNames(
   count = 1,
   fallbackIdentityNumber = ''
 ) {
-  const targetCount = Math.min(50, Math.max(1, parseInt(count, 10) || 1));
+  const targetCount = Math.max(1, parseInt(count, 10) || 1);
   let list = [];
 
   if (Array.isArray(guestNames) && guestNames.length > 0) {
@@ -859,7 +859,7 @@ const registerLimiter = rateLimit({
 
 // Helper parsing & validasi daftar nama & identitas tamu rombongan
 function parseGuestNames(leaderName, count, inputGuestNames, leaderIdentityNumber = '') {
-  const total = Math.min(50, Math.max(1, parseInt(count, 10) || 1));
+  const total = Math.max(1, parseInt(count, 10) || 1);
   let rawList = [];
 
   if (Array.isArray(inputGuestNames)) {

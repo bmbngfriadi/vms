@@ -16,9 +16,7 @@ import {
   Globe,
   Loader2,
   Eye,
-  EyeOff,
-  QrCode,
-  HardHat
+  EyeOff
 } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { endpoints, errMsg } from '../lib/api.js';
@@ -136,62 +134,29 @@ export default function Login() {
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip grid grid-cols-1 lg:grid-cols-2 bg-slate-50 dark:bg-slate-950 transition-colors">
-      {/* Kolom Kiri: Branding Perusahaan Industri */}
-      <div
-        className="hidden lg:flex flex-col justify-between bg-brand-600 p-12 relative overflow-hidden"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
-          backgroundSize: '36px 36px'
-        }}
-      >
-        <div className="relative z-10">
-          <div className="flex items-center gap-3.5">
-            <div className="bg-white rounded-xl p-2 shrink-0 shadow-md">
-              <img src="/logo.png" alt="Logo" className="h-11 w-auto" />
-            </div>
-            <div>
-              <div className="text-white font-bold tracking-wide text-base leading-tight">
-                PT Cemindo Gemilang Tbk
-              </div>
-              <div className="text-brand-100 text-xs mt-0.5 font-medium">
-                Semen Merah Putih · Plant Batam
-              </div>
-            </div>
-          </div>
-        </div>
+      {/* Kolom Kiri: Branding Perusahaan Industri (Clean Look dengan Gradasi Merah Halus) */}
+      <div className="hidden lg:flex flex-col justify-between bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-12 relative overflow-hidden">
+        <div />
 
-        <div className="relative z-10 space-y-6">
-          <div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-white/90 mb-3">
-              <ShieldCheck size={13} /> Enterprise Gate Control
-            </span>
-            <h1 className="text-4xl font-extrabold text-white leading-tight tracking-tight">
-              Visitor Management
-              <br />
-              System
+        <div className="relative z-10 flex flex-col items-center text-center space-y-5 my-auto">
+          <div className="bg-white rounded-2xl p-4 shadow-lg">
+            <img src="/logo.png" alt="Logo" className="h-16 w-auto" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="text-white/85 text-xs font-bold uppercase tracking-[0.2em]">
+              PT Cemindo Gemilang Tbk
+            </div>
+            <h1 className="text-3xl font-extrabold text-white tracking-tight">
+              Visitor Management System
             </h1>
-            <p className="text-white/80 text-sm max-w-md leading-relaxed mt-3">
-              Platform operasional gerbang industri untuk pendaftaran tamu, validasi Security, Safety Induction SHE, dan pemantauan kunjungan pabrik secara terpadu.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 max-w-md">
-            <div className="rounded-xl border border-white/15 bg-black/15 p-3.5">
-              <QrCode size={18} className="text-white/90 mb-1.5" />
-              <div className="text-xs font-bold text-white">QR Check-In & Out</div>
-              <div className="text-[11px] text-white/70 mt-0.5 leading-snug">Validasi gerbang real-time & notifikasi WA/Email</div>
-            </div>
-            <div className="rounded-xl border border-white/15 bg-black/15 p-3.5">
-              <HardHat size={18} className="text-white/90 mb-1.5" />
-              <div className="text-xs font-bold text-white">K3 & SHE Induction</div>
-              <div className="text-[11px] text-white/70 mt-0.5 leading-snug">Kontrol kepatuhan tamu area kerja pabrik</div>
+            <div className="text-white/75 text-sm font-medium">
+              Semen Merah Putih · Plant Batam
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 text-[11px] text-white/60 flex items-center justify-between">
-          <span>© {new Date().getFullYear()} PT Cemindo Gemilang Tbk — Plant Batam</span>
+        <div className="relative z-10 text-center text-[11px] text-white/55">
+          © {new Date().getFullYear()} PT Cemindo Gemilang Tbk — Plant Batam
         </div>
       </div>
 

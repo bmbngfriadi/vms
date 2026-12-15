@@ -824,7 +824,7 @@ function CreateModal({ user, onClose, onCreated }) {
     const parsed = parseInt(raw, 10);
     if (isNaN(parsed)) return;
 
-    const val = Math.max(1, Math.min(50, parsed));
+    const val = Math.max(1, parsed);
     setForm((curr) => {
       const names = [...(curr.guestNames || [emptyGuestEntry()])].map((g) =>
         typeof g === 'object' && g ? { ...g } : { ...emptyGuestEntry(), name: String(g || '') }
@@ -1317,7 +1317,6 @@ function CreateModal({ user, onClose, onCreated }) {
             <input
               type="number"
               min="1"
-              max="50"
               required
               placeholder="1"
               className="input font-bold text-brand-600 dark:text-brand-400"
