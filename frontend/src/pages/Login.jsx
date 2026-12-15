@@ -135,10 +135,10 @@ export default function Login() {
             <img src="/logo.png" alt="Logo" className="h-16 w-auto" />
           </div>
           <div className="space-y-1.5">
-            <div className="text-white/85 text-xs font-bold uppercase tracking-[0.2em]">
+            <div className="text-white/85 text-xs font-semibold uppercase tracking-[0.2em]">
               PT Cemindo Gemilang Tbk
             </div>
-            <h1 className="text-3xl font-extrabold text-white tracking-tight">
+            <h1 className="text-3xl font-bold text-white tracking-tight">
               Visitor Management System
             </h1>
             <div className="text-white/75 text-sm font-medium">
@@ -191,7 +191,7 @@ export default function Login() {
           {/* ================= VIEW 1: FORM LOGIN ================= */}
           {view === 'login' && (
             <div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+              <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
                 {t('login.title', 'Masuk')}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-5">
@@ -299,7 +299,7 @@ export default function Login() {
               </button>
 
               <div>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
                   {t('forgot.title', 'Lupa Kata Sandi')}
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
@@ -356,7 +356,7 @@ export default function Login() {
               </button>
 
               <div>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                <h2 className="text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
                   Verifikasi OTP & Reset Sandi
                 </h2>
                 {forgotMsg && (

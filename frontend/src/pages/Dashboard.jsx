@@ -61,7 +61,7 @@ export default function Dashboard() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+          <h1 className="text-lg sm:text-xl font-semibold text-slate-900 dark:text-white tracking-tight">
             {t('dashboard.title', 'Dashboard Kunjungan')}
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
@@ -341,7 +341,7 @@ function Stat({ icon: Icon, label, value, tone }) {
           <Icon size={17} />
         </div>
       </div>
-      <div className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight">{value}</div>
+      <div className="mt-3 text-2xl font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">{value}</div>
       <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">{label}</div>
     </div>
   );

@@ -19,7 +19,7 @@ export default {
         }
       },
       fontFamily: {
-        sans: ['Inter', 'Segoe UI', 'system-ui', 'sans-serif']
+        sans: ['Poppins', 'system-ui', '-apple-system', 'sans-serif']
       }
     }
   },
