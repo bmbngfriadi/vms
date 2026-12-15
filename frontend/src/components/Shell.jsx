@@ -135,7 +135,7 @@ function SidebarFooter({ onLogout, onOpenQr, t, lang, toggleLang, isDark, toggle
       <button
         type="button"
         onClick={onOpenQr}
-        className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-brand-600 dark:text-brand-400 bg-brand-50/60 dark:bg-brand-950/40 hover:bg-brand-100 dark:hover:bg-brand-950/70 border border-brand-200/60 dark:border-brand-900/50 transition-colors"
+        className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-brand-600 dark:text-brand-300 bg-brand-50/80 dark:bg-brand-950/70 hover:bg-brand-100 dark:hover:bg-brand-900/70 border border-brand-200/70 dark:border-brand-800/70 transition-colors"
       >
         <ScanLine size={15} strokeWidth={2.2} />
         <span>QR Pendaftaran Walk-In</span>
