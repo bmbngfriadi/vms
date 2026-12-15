@@ -391,6 +391,27 @@ export const EXACT_ID_TO_ZH = {
   'mengekspor data kunjungan ke berkas csv.': '将访客记录导出为表格文件。',
   'verifikasi safety induction': '核验安全培训',
 
+  // === Blasting WA & Email ===
+  'kirim ke nomor hp/whatsapp pic & user yang terdaftar.': '发送至已注册 PIC 和用户的 WhatsApp 号码。',
+  'kirim ke alamat email masing-masing pic & user.': '发送至每位 PIC 和用户的电子邮箱。',
+  'acak ulang': '重新随机生成',
+  'generate baru (acak)': '生成新密码（随机）',
+  'password sama': '统一密码',
+  'tanpa reset': '不重置密码',
+  'terapkan & reset password user saat dikirim': '发送时应用并重置用户密码',
+  'batal pilih': '取消全选',
+  'semua role': '所有角色',
+  'semua departemen': '所有部门',
+  'hanya tampilkan user aktif': '仅显示启用用户',
+  'cari nama, username, email, atau no. hp...': '搜索姓名、用户名、邮箱或手机号…',
+  'kosongkan': '清空',
+  'variabel otomatis:': '自动变量：',
+  'isi pesan whatsapp': 'WhatsApp 消息内容',
+  'subjek email': '邮件主题',
+  'isi pesan email': '邮件正文内容',
+  'pratinjau hasil pesan per user': '按用户预览消息效果',
+  'blasting berhasil masuk antrian pengiriman!': '群发已成功加入发送队列！',
+
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': '可用作邮箱之外的备用登录账号。',
   'digunakan untuk menerima otp & notifikasi sistem.': '用于接收 OTP 验证码和系统通知。',

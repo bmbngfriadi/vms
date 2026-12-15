@@ -395,6 +395,27 @@ export const EXACT_ID_TO_EN = {
   'mengekspor data kunjungan ke berkas csv.': 'Export visit records to spreadsheet file.',
   'verifikasi safety induction': 'Verify Safety Induction',
 
+  // === Blasting WA & Email ===
+  'kirim ke nomor hp/whatsapp pic & user yang terdaftar.': 'Send to registered PIC & user WhatsApp numbers.',
+  'kirim ke alamat email masing-masing pic & user.': 'Send to each PIC & user email address.',
+  'acak ulang': 'Regenerate',
+  'generate baru (acak)': 'Generate New (Random)',
+  'password sama': 'Same Password',
+  'tanpa reset': 'No Reset',
+  'terapkan & reset password user saat dikirim': 'Apply & reset user password upon sending',
+  'batal pilih': 'Deselect All',
+  'semua role': 'All Roles',
+  'semua departemen': 'All Departments',
+  'hanya tampilkan user aktif': 'Show active users only',
+  'cari nama, username, email, atau no. hp...': 'Search name, username, email, or phone...',
+  'kosongkan': 'Clear',
+  'variabel otomatis:': 'Auto variables:',
+  'isi pesan whatsapp': 'WhatsApp Message Content',
+  'subjek email': 'Email Subject',
+  'isi pesan email': 'Email Message Content',
+  'pratinjau hasil pesan per user': 'Message Preview per User',
+  'blasting berhasil masuk antrian pengiriman!': 'Blast queued for delivery successfully!',
+
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': 'Can be used as an alternative login identifier.',
   'digunakan untuk menerima otp & notifikasi sistem.': 'Used to receive OTPs & system notifications.',

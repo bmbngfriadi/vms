@@ -1,10 +1,12 @@
 import express from 'express';
+import bcrypt from 'bcryptjs';
 import prisma from '../db.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { wa, restartWhatsApp, resetWhatsApp, logoutWhatsApp, reconnectIfNeeded, sendText } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
 import { notifyEmail } from '../mail/notify.js';
 import { normalizeEmail } from '../mail/client.js';
+import { blastInfoEmailTemplate } from '../mail/templates.js';
 
 const router = express.Router();
 
@@ -164,6 +166,156 @@ router.delete('/recipients/:id', authenticate, allow(['ADMIN']), async (req, res
     res.json({ ok: true });
   } catch {
     res.status(500).json({ error: 'Gagal menghapus penerima' });
+  }
+});
+
+// ------------------------------------------------------------
+// Blasting WhatsApp & Email ke PIC / User Master Data
+// ------------------------------------------------------------
+
+function renderBlastTemplate(template, vars) {
+  if (!template) return '';
+  return String(template).replace(/\{\{\s*(nama|username|email|phone|password|departemen|role|app_url)\s*\}\}/gi, (_, key) => {
+    const k = key.toLowerCase();
+    return vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : '-';
+  });
+}
+
+router.get('/blast/config', authenticate, allow(['ADMIN']), (_req, res) => {
+  res.json({
+    appUrl: process.env.PUBLIC_APP_URL || ''
+  });
+});
+
+router.post('/blast', authenticate, allow(['ADMIN']), async (req, res) => {
+  try {
+    const {
+      channels = {},
+      emailSubject = '',
+      waMessage = '',
+      emailMessage = '',
+      applyPasswordReset = false,
+      recipients = []
+    } = req.body || {};
+
+    const sendWa = Boolean(channels.whatsapp);
+    const sendEmail = Boolean(channels.email);
+
+    if (!sendWa && !sendEmail) {
+      return res.status(400).json({ error: 'Pilih minimal satu kanal pengiriman (WhatsApp atau Email).' });
+    }
+    if (!Array.isArray(recipients) || recipients.length === 0) {
+      return res.status(400).json({ error: 'Pilih minimal satu PIC / User tujuan.' });
+    }
+    if (sendWa && !String(waMessage).trim()) {
+      return res.status(400).json({ error: 'Isi pesan WhatsApp wajib diisi.' });
+    }
+    if (sendEmail && (!String(emailSubject).trim() || !String(emailMessage).trim())) {
+      return res.status(400).json({ error: 'Subjek dan isi pesan Email wajib diisi.' });
+    }
+
+    const userIds = [...new Set(recipients.map((r) => r?.userId).filter(Boolean))];
+    const users = await prisma.user.findMany({
+      where: { id: { in: userIds } },
+      include: { department: { select: { name: true, code: true } } }
+    });
+    const userMap = new Map(users.map((u) => [u.id, u]));
+
+    const appUrl = process.env.PUBLIC_APP_URL || 'http://localhost';
+    let waQueued = 0;
+    let emailQueued = 0;
+    let skippedWa = 0;
+    let skippedEmail = 0;
+    let passwordUpdated = 0;
+
+    for (const item of recipients) {
+      const user = userMap.get(item?.userId);
+      if (!user) continue;
+
+      const rawPassword = item?.password ? String(item.password).trim() : '';
+      if (applyPasswordReset && rawPassword.length >= 6) {
+        const hashed = await bcrypt.hash(rawPassword, 10);
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { password: hashed }
+        });
+        passwordUpdated += 1;
+      }
+
+      const passwordDisplay = rawPassword || 'Gunakan password Anda saat ini (atau gunakan fitur Lupa Password di halaman login)';
+      const vars = {
+        nama: user.name || '-',
+        username: user.username || '-',
+        email: user.email || '-',
+        phone: user.phone || '-',
+        password: passwordDisplay,
+        departemen: user.department?.name || '-',
+        role: user.role || 'PIC',
+        app_url: appUrl
+      };
+
+      if (sendWa) {
+        if (user.phone) {
+          const msg = renderBlastTemplate(waMessage, vars);
+          const ok = notify({
+            visitId: null,
+            recipient: user.phone,
+            type: 'BLAST_PIC_INFO',
+            message: msg
+          });
+          if (ok) waQueued += 1;
+          else skippedWa += 1;
+        } else {
+          skippedWa += 1;
+        }
+      }
+
+      if (sendEmail) {
+        const cleanEmail = user.email ? normalizeEmail(user.email) : null;
+        if (cleanEmail) {
+          const renderedSubject = renderBlastTemplate(emailSubject, vars);
+          const renderedBody = renderBlastTemplate(emailMessage, vars);
+          const tpl = blastInfoEmailTemplate({
+            subject: renderedSubject,
+            bodyText: renderedBody,
+            appUrl,
+            accountRows: [
+              { label: 'Nama Lengkap', value: vars.nama },
+              { label: 'Username', value: vars.username },
+              { label: 'Email', value: vars.email },
+              { label: 'No. HP / WhatsApp', value: vars.phone },
+              { label: 'Password', value: passwordDisplay },
+              { label: 'Role / Departemen', value: `${vars.role} — ${vars.departemen}` }
+            ]
+          });
+          const ok = notifyEmail({
+            visitId: null,
+            recipient: cleanEmail,
+            type: 'BLAST_PIC_INFO',
+            subject: tpl.subject,
+            text: tpl.text,
+            html: tpl.html
+          });
+          if (ok) emailQueued += 1;
+          else skippedEmail += 1;
+        } else {
+          skippedEmail += 1;
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      totalUsers: userMap.size,
+      waQueued,
+      emailQueued,
+      skippedWa,
+      skippedEmail,
+      passwordUpdated
+    });
+  } catch (err) {
+    console.error('[WA Blast] Error:', err);
+    res.status(500).json({ error: err.message || 'Gagal memproses blasting notifikasi' });
   }
 });
 

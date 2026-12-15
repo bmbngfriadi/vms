@@ -12,12 +12,14 @@ import {
   Trash2,
   QrCode,
   Mail,
-  MessageCircle
+  MessageCircle,
+  Megaphone
 } from 'lucide-react';
 import { endpoints, errMsg, fmtDateTime } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { useDialog } from '../lib/dialog.jsx';
+import WaEmailBlast from '../components/WaEmailBlast.jsx';
 
 export default function WhatsApp() {
   const { user } = useAuth();
@@ -27,6 +29,7 @@ export default function WhatsApp() {
 
   const [status, setStatus] = useState(null);
   const [mailStatus, setMailStatus] = useState(null);
+  const [activeTab, setActiveTab] = useState('gateway');
   const [logs, setLogs] = useState([]);
   const [logChannel, setLogChannel] = useState('ALL');
   const [recipients, setRecipients] = useState([]);
@@ -258,16 +261,56 @@ export default function WhatsApp() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
-          {t('wa.title', 'Notifikasi Gateway (WhatsApp & Email)')}
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          {t('wa.subtitle', 'Koneksi WhatsApp & Email SMTP untuk pengiriman barcode kunjungan dan notifikasi otomatis.')}
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+            {t('wa.title', 'Notifikasi Gateway (WhatsApp & Email)')}
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {t('wa.subtitle', 'Koneksi WhatsApp & Email SMTP untuk pengiriman barcode kunjungan dan notifikasi otomatis.')}
+          </p>
+        </div>
+
+        {isAdmin && (
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-200/70 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setActiveTab('gateway')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                activeTab === 'gateway'
+                  ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <MessageCircle size={14} />
+              {t('wa.tab_gateway', 'Gateway & Log')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('blast')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-colors flex items-center gap-1.5 ${
+                activeTab === 'blast'
+                  ? 'bg-white dark:bg-slate-900 text-brand-600 dark:text-brand-400 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Megaphone size={14} />
+              {t('wa.tab_blast', 'Blasting WA & Email')}
+            </button>
+          </div>
+        )}
       </div>
 
       {error && <div className="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>}
+
+      {isAdmin && activeTab === 'blast' ? (
+        <WaEmailBlast
+          waStatus={status}
+          mailStatus={mailStatus}
+          onSent={() => loadLogs(logChannel)}
+        />
+      ) : (
+        <>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <div className="card p-5">
@@ -766,6 +809,8 @@ export default function WhatsApp() {
           WhatsApp selalu terhubung.
         </p>
       </div>
+        </>
+      )}
     </div>
   );
 }

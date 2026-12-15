@@ -114,7 +114,9 @@ export const endpoints = {
   recipients: () => api.get('/wa/recipients').then((r) => r.data),
   addRecipient: (p) => api.post('/wa/recipients', p).then((r) => r.data),
   updateRecipient: (id, p) => api.put(`/wa/recipients/${id}`, p).then((r) => r.data),
-  deleteRecipient: (id) => api.delete(`/wa/recipients/${id}`).then((r) => r.data)
+  deleteRecipient: (id) => api.delete(`/wa/recipients/${id}`).then((r) => r.data),
+  waBlastConfig: () => api.get('/wa/blast/config').then((r) => r.data),
+  waBlastSend: (payload) => api.post('/wa/blast', payload).then((r) => r.data)
 };
 
 export const fmtDateTime = (v) =>

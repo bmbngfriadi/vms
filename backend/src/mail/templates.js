@@ -605,3 +605,23 @@ export function testEmailTemplate({ message }) {
   });
   return { subject, text, html };
 }
+
+export function blastInfoEmailTemplate({ subject, bodyText, appUrl, accountRows = [] }) {
+  const formattedBody = esc(bodyText || '').replace(/\n/g, '<br />');
+  const html = renderLayout({
+    badgeText: 'Informasi Sistem & Akun VMS',
+    badgeColor: '#b91c1c',
+    title: subject || 'Informasi Penggunaan Visitor Management System (VMS)',
+    intro: `<div style="line-height:1.65;color:#1e293b;">${formattedBody}</div>`,
+    rows: accountRows,
+    ctaUrl: appUrl || process.env.PUBLIC_APP_URL || null,
+    ctaLabel: 'Buka Aplikasi VMS',
+    noteHtml:
+      '<b>Catatan Keamanan:</b> Simpan informasi akun Anda dengan aman dan segera ubah kata sandi Anda melalui menu <b>Profil</b> setelah berhasil masuk ke sistem.'
+  });
+  return {
+    subject: subject || '[VMS] Informasi Akun & Panduan Penggunaan Sistem',
+    text: bodyText || '',
+    html
+  };
+}
