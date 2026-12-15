@@ -638,9 +638,7 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, on
         <Row label="Rencana" value={`${fmtDate(visit.scheduledDate)} ${visit.expectedTime || ''}`} />
         <div className="h-px bg-slate-100 dark:bg-slate-800 my-3" />
         <Row label="Masuk" value={visit.checkInAt ? fmtDateTime(visit.checkInAt) : '-'} />
-        <Row label="Security In" value={visit.checkInBy || '-'} />
         <Row label="Keluar" value={visit.checkOutAt ? fmtDateTime(visit.checkOutAt) : '-'} />
-        <Row label="Security Out" value={visit.checkOutBy || '-'} />
         {visit.badgeNumber && <Row label="Badge" value={visit.badgeNumber} />}
         {visit.durationMinutes != null && (
           <Row
