@@ -305,36 +305,40 @@ export default function Shell() {
         </main>
 
         {/* ================= NATIVE MOBILE BOTTOM BAR ================= */}
-        {/* 5 Slot Navigasi: Home, Kunjungan, [SCAN FLOATING DOCK DI TENGAH], Laporan, Menu */}
+        {/* Hanya menampilkan menu yang user miliki otorisasi aksesnya */}
         <nav className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex items-center justify-around px-2 py-1 shadow-2xl h-[68px]">
           {/* 1. Home / Dashboard */}
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `flex-1 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-xl text-[11px] font-bold transition-all min-h-[50px] ${isActive
-                ? 'text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-950/40'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`
-            }
-          >
-            <LayoutDashboard size={21} strokeWidth={2.2} />
-            <span>Home</span>
-          </NavLink>
+          {can('page.dashboard') && (
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                `flex-1 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-xl text-[11px] font-bold transition-all min-h-[50px] ${isActive
+                  ? 'text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-950/40'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`
+              }
+            >
+              <LayoutDashboard size={21} strokeWidth={2.2} />
+              <span>Home</span>
+            </NavLink>
+          )}
 
           {/* 2. Tamu / Kunjungan */}
-          <NavLink
-            to="/visits"
-            className={({ isActive }) =>
-              `flex-1 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-xl text-[11px] font-bold transition-all min-h-[50px] active:scale-95 ${isActive
-                ? 'text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-950/40'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`
-            }
-          >
-            <Users size={21} strokeWidth={2.2} />
-            <span className="truncate max-w-full">{t('nav.visits_short', 'Kunjungan')}</span>
-          </NavLink>
+          {can('page.visits') && (
+            <NavLink
+              to="/visits"
+              className={({ isActive }) =>
+                `flex-1 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-xl text-[11px] font-bold transition-all min-h-[50px] active:scale-95 ${isActive
+                  ? 'text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-950/40'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`
+              }
+            >
+              <Users size={21} strokeWidth={2.2} />
+              <span className="truncate max-w-full">{t('nav.visits_short', 'Kunjungan')}</span>
+            </NavLink>
+          )}
 
           {/* 3. TOMBOL SCAN FLOATING DI TENGAH HALAMAN (Hanya tampil jika user memiliki akses fitur page.scan) */}
           {can('page.scan') && (
@@ -371,18 +375,20 @@ export default function Shell() {
           )}
 
           {/* 4. Laporan */}
-          <NavLink
-            to="/reports"
-            className={({ isActive }) =>
-              `flex-1 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-xl text-[11px] font-bold transition-all min-h-[50px] ${isActive
-                ? 'text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-950/40'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
-              }`
-            }
-          >
-            <FileText size={21} strokeWidth={2.2} />
-            <span>{t('nav.reports', 'Laporan')}</span>
-          </NavLink>
+          {can('page.reports') && (
+            <NavLink
+              to="/reports"
+              className={({ isActive }) =>
+                `flex-1 flex flex-col items-center justify-center gap-1 py-1 px-1 rounded-xl text-[11px] font-bold transition-all min-h-[50px] ${isActive
+                  ? 'text-brand-600 dark:text-brand-400 bg-brand-50/50 dark:bg-brand-950/40'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                }`
+              }
+            >
+              <FileText size={21} strokeWidth={2.2} />
+              <span>{t('nav.reports', 'Laporan')}</span>
+            </NavLink>
+          )}
 
           {/* 5. Menu Lainnya (Buka Native Bottom Sheet Modal) */}
           <button

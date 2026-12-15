@@ -70,7 +70,7 @@ export default function Dashboard() {
         </div>
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 w-full sm:w-auto">
           {/* Tombol Buat Janji Temu (Pre-Registrasi) agar mudah ditemukan User/PIC */}
-          {canCreate && (
+          {canCreate && can('page.visits') && (
             <Link
               to="/visits?create=1"
               className="col-span-2 sm:col-span-1 btn-primary py-2.5 px-4 min-h-[42px] text-xs font-bold rounded-xl justify-center shadow-xs active:scale-95 transition-all"
@@ -90,8 +90,8 @@ export default function Dashboard() {
             <QrCode size={16} /> QR Walk-In
           </button>
 
-          {/* Di Desktop: Muncul di header. Di Mobile: Diwakili secara elegan oleh FAB Scan bulat di kanan bawah */}
-          {['ADMIN', 'SECURITY'].includes(user?.role) && (
+          {/* Di Desktop: Muncul di header jika memiliki akses page.scan */}
+          {can('page.scan') && (
             <Link
               to="/scan"
               className="hidden sm:inline-flex btn-primary py-2.5 px-4 text-xs font-bold rounded-xl justify-center shadow-xs active:scale-95 transition-all"
@@ -203,12 +203,14 @@ export default function Dashboard() {
           <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
             {t('dashboard.recent_activity', 'Aktivitas Kunjungan Terkini')}
           </h2>
-          <Link
-            to="/visits"
-            className="text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-bold transition-colors"
-          >
-            Lihat semua →
-          </Link>
+          {can('page.visits') && (
+            <Link
+              to="/visits"
+              className="text-xs text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300 font-bold transition-colors"
+            >
+              Lihat semua →
+            </Link>
+          )}
         </div>
 
         {/* ================= CARD LIST KHUSUS MOBILE VIEW (< md) ================= */}
