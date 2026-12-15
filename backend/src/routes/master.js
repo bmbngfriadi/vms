@@ -128,13 +128,22 @@ router.get('/users', authenticate, allow(['ADMIN']), async (req, res) => {
   res.json(users.map(({ password, ...u }) => u));
 });
 
+const VALID_ROLES = ['ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT'];
+
 router.post('/users', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
     const { name, username, email, phone, password, role, departmentId, canReceiveVisits } = req.body || {};
     if (!name || !email || !password) {
       return res.status(400).json({ error: 'Nama, email, dan password wajib diisi' });
     }
-    if (role === 'PIC' && !phone) {
+    if (String(password).length < 6) {
+      return res.status(400).json({ error: 'Password minimal 6 karakter' });
+    }
+    const resolvedRole = role || 'PIC';
+    if (!VALID_ROLES.includes(resolvedRole)) {
+      return res.status(400).json({ error: 'Role pengguna tidak valid' });
+    }
+    if (resolvedRole === 'PIC' && !phone) {
       return res.status(400).json({ error: 'PIC wajib memiliki nomor WhatsApp untuk notifikasi' });
     }
 
@@ -164,6 +173,12 @@ router.post('/users', authenticate, allow(['ADMIN']), async (req, res) => {
 router.put('/users/:id', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
     const { name, username, email, phone, role, departmentId, isActive, canReceiveVisits, password } = req.body || {};
+    if (role && !VALID_ROLES.includes(role)) {
+      return res.status(400).json({ error: 'Role pengguna tidak valid' });
+    }
+    if (password && String(password).length < 6) {
+      return res.status(400).json({ error: 'Password minimal 6 karakter' });
+    }
     const cleanUsername = username !== undefined ? (username ? String(username).trim().toLowerCase() : null) : undefined;
     const data = {
       ...(name ? { name: name.trim() } : {}),

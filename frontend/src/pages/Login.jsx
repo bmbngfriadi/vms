@@ -14,7 +14,11 @@ import {
   Sun,
   Moon,
   Globe,
-  Loader2
+  Loader2,
+  Eye,
+  EyeOff,
+  QrCode,
+  HardHat
 } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { endpoints, errMsg } from '../lib/api.js';
@@ -41,6 +45,7 @@ export default function Login() {
   const [loginType, setLoginType] = useState('all'); // 'all' | 'email' | 'username' | 'phone'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -132,43 +137,62 @@ export default function Login() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip grid grid-cols-1 lg:grid-cols-2 bg-slate-50 dark:bg-slate-950 transition-colors">
       {/* Kolom Kiri: Branding Perusahaan Industri */}
-      <div className="hidden lg:flex flex-col justify-between bg-brand-500 p-12 relative overflow-hidden shadow-2xl">
+      <div
+        className="hidden lg:flex flex-col justify-between bg-brand-600 p-12 relative overflow-hidden"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(255,255,255,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.06) 1px, transparent 1px)',
+          backgroundSize: '36px 36px'
+        }}
+      >
         <div className="relative z-10">
-          <div className="flex items-center gap-3">
-            <div className="bg-white rounded-lg p-2 shrink-0 shadow-md">
-              <img src="/logo.png" alt="Logo" className="h-12 w-auto" />
+          <div className="flex items-center gap-3.5">
+            <div className="bg-white rounded-xl p-2 shrink-0 shadow-md">
+              <img src="/logo.png" alt="Logo" className="h-11 w-auto" />
             </div>
             <div>
-              <div className="text-white font-bold tracking-wide text-sm leading-tight">
-                Semen Merah Putih
+              <div className="text-white font-bold tracking-wide text-base leading-tight">
+                PT Cemindo Gemilang Tbk
               </div>
-              <div className="text-brand-100 text-xs mt-0.5">Plant Batam · Kepulauan Riau</div>
+              <div className="text-brand-100 text-xs mt-0.5 font-medium">
+                Semen Merah Putih · Plant Batam
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 space-y-4">
-          <h1 className="text-3xl font-extrabold text-white leading-tight">
-            Visitor Management
-            <br />
-            System
-          </h1>
-          <p className="text-white/80 text-sm max-w-md leading-relaxed">
-            Platform operasional gerbang industri untuk pendaftaran tamu, validasi Security, dan pemantauan
-            kunjungan pabrik secara terpadu dan aman.
-          </p>
-          <div className="pt-2 flex items-center gap-2 text-xs text-white/70">
-            <ShieldCheck size={16} />
-            <span>Sistem Otentikasi Terintegrasi WhatsApp Gateway & Audit Log</span>
+        <div className="relative z-10 space-y-6">
+          <div>
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-white/90 mb-3">
+              <ShieldCheck size={13} /> Enterprise Gate Control
+            </span>
+            <h1 className="text-4xl font-extrabold text-white leading-tight tracking-tight">
+              Visitor Management
+              <br />
+              System
+            </h1>
+            <p className="text-white/80 text-sm max-w-md leading-relaxed mt-3">
+              Platform operasional gerbang industri untuk pendaftaran tamu, validasi Security, Safety Induction SHE, dan pemantauan kunjungan pabrik secara terpadu.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 max-w-md">
+            <div className="rounded-xl border border-white/15 bg-black/15 p-3.5">
+              <QrCode size={18} className="text-white/90 mb-1.5" />
+              <div className="text-xs font-bold text-white">QR Check-In & Out</div>
+              <div className="text-[11px] text-white/70 mt-0.5 leading-snug">Validasi gerbang real-time & notifikasi WA/Email</div>
+            </div>
+            <div className="rounded-xl border border-white/15 bg-black/15 p-3.5">
+              <HardHat size={18} className="text-white/90 mb-1.5" />
+              <div className="text-xs font-bold text-white">K3 & SHE Induction</div>
+              <div className="text-[11px] text-white/70 mt-0.5 leading-snug">Kontrol kepatuhan tamu area kerja pabrik</div>
+            </div>
           </div>
         </div>
 
-        <div className="relative z-10 text-[11px] text-white/60">
-          © {new Date().getFullYear()} Semen Merah Putih — Plant Batam
+        <div className="relative z-10 text-[11px] text-white/60 flex items-center justify-between">
+          <span>© {new Date().getFullYear()} PT Cemindo Gemilang Tbk — Plant Batam</span>
         </div>
-
-        {/* Pola latar belakang industrial halus */}
-        <div className="absolute -right-16 -bottom-16 w-80 h-80 rounded-full bg-white/5 pointer-events-none" />
       </div>
 
       {/* Kolom Kanan: Form Login / Reset Password */}
@@ -195,15 +219,17 @@ export default function Login() {
           </button>
         </div>
 
-        <div className="w-full max-w-sm mx-auto my-auto py-4">
+        <div className="w-full max-w-md mx-auto my-auto py-4">
           {/* Mobile Header Logo */}
-          <div className="lg:hidden mb-6 text-center">
-            <div className="inline-block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2 shadow-sm mb-2">
+          <div className="lg:hidden mb-5 text-center">
+            <div className="inline-block bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-2 shadow-xs mb-2">
               <img src="/logo.png" alt="Logo" className="h-10 w-auto mx-auto" />
             </div>
             <div className="text-xs font-bold text-slate-900 dark:text-white">Semen Merah Putih</div>
             <div className="text-[10px] text-slate-500 dark:text-slate-400">Visitor Management · Plant Batam</div>
           </div>
+
+          <div className="card p-6 sm:p-7">
 
           {/* ================= VIEW 1: FORM LOGIN ================= */}
           {view === 'login' && (
@@ -296,15 +322,26 @@ export default function Login() {
 
                 <div>
                   <label className="label">{t('login.password_label', 'Kata Sandi')}</label>
-                  <input
-                    type="password"
-                    className="input"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t('login.password_placeholder', '••••••••')}
-                    autoComplete="current-password"
-                    required
-                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      className="input pr-10"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t('login.password_placeholder', '••••••••')}
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                      tabIndex={-1}
+                      aria-label="Toggle password visibility"
+                    >
+                      {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
                   <div className="flex justify-end mt-1.5">
                     <button
                       type="button"
@@ -488,6 +525,7 @@ export default function Login() {
               </form>
             </div>
           )}
+          </div>
         </div>
 
         {/* Footer */}

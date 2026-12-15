@@ -13,7 +13,7 @@ const router = express.Router();
 function requestBaseUrl(req) {
   const appUrl = (process.env.PUBLIC_APP_URL || 'http://localhost').replace(/\/+$/, '');
   if (appUrl && !/localhost|127\.0\.0\.1/i.test(appUrl)) return appUrl;
-  if (req?.get('host')) return `${req.protocol}://${req.get('host')}`;
+  if (process.env.NODE_ENV !== 'production' && req?.get('host')) return `${req.protocol}://${req.get('host')}`;
   return appUrl;
 }
 
@@ -30,21 +30,23 @@ const VISIT_INCLUDE = {
   tokens: { orderBy: { createdAt: 'desc' } }
 };
 
-function formatSheVisit(v) {
+function formatSheVisit(v, viewer = null) {
+  const canSeePii = ['ADMIN', 'SECURITY'].includes(viewer?.role) || viewer?.department?.code === 'SHE';
   const normalizedGuests = normalizeGuestNames(
     v.guestNames,
     v.visitor?.fullName,
     v.badgeNumber,
-    v.numberOfVisitors
-  );
+    v.numberOfVisitors,
+    canSeePii ? (v.visitor?.identityNumber || '') : ''
+  ).map((g) => (canSeePii ? g : { ...g, identityNumber: '' }));
 
   return {
     id: v.id,
     visitNumber: v.visitNumber,
     visitorName: v.visitor?.fullName || '-',
-    phone: v.visitor?.phone || '-',
+    phone: canSeePii ? (v.visitor?.phone || '-') : (v.visitor?.phone ? `${String(v.visitor.phone).slice(0, 4)}****${String(v.visitor.phone).slice(-3)}` : '-'),
     company: v.visitor?.company || '-',
-    identityNumber: v.visitor?.identityNumber || '-',
+    identityNumber: canSeePii ? (v.visitor?.identityNumber || '-') : (v.visitor?.identityNumber ? '****' : '-'),
     department: v.department?.name || '-',
     departmentCode: v.department?.code || '',
     picName: v.picUser?.name || v.picNameManual || '-',
@@ -229,7 +231,7 @@ router.get('/visits', authenticate, requireFeature('page.she_induction', 'Akses 
     const totalPeople = rows.reduce((acc, r) => acc + (r.numberOfVisitors || 1), 0);
 
     res.json({
-      data: rows.map(formatSheVisit),
+      data: rows.map((r) => formatSheVisit(r, req.user)),
       totalPeople,
       totalVisits: rows.length
     });
@@ -366,7 +368,7 @@ router.post(
 router.post(
   '/visits/:id/induction',
   authenticate,
-  requireFeature('page.she_induction', 'Akses ditolak'),
+  requireFeature('she.induction_action', 'Anda tidak memiliki akses untuk memverifikasi Safety Induction'),
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -399,7 +401,7 @@ router.post(
         message: isCompleted
           ? `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} berhasil ditandai SUDAH DI-INDUCTION.`
           : `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} dikembalikan ke BELUM INDUCTION.`,
-        visit: formatSheVisit(updated)
+        visit: formatSheVisit(updated, req.user)
       });
     } catch (err) {
       console.error('[SHE Induction Toggle] error:', err.message);
@@ -438,6 +440,9 @@ router.get('/settings', authenticate, requireFeature('page.she_induction', 'Akse
 
 router.post('/settings', authenticate, requireFeature('page.she_induction', 'Akses ditolak'), async (req, res) => {
   try {
+    if (req.user.role !== 'ADMIN' && req.user.department?.code !== 'SHE') {
+      return res.status(403).json({ error: 'Hanya Admin atau Tim SHE yang dapat mengubah pengaturan notifikasi SHE' });
+    }
     const { notificationPhone, notificationEmail } = req.body || {};
     const phoneVal = typeof notificationPhone === 'string' ? notificationPhone.trim() : '';
     const emailVal = typeof notificationEmail === 'string' ? notificationEmail.trim() : '';

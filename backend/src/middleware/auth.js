@@ -57,6 +57,32 @@ export async function authenticate(req, res, next) {
   }
 }
 
+/** Optional auth: attaches req.user if valid Bearer token is present, otherwise continues as guest. */
+export async function optionalAuthenticate(req, _res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return next();
+
+    const payload = jwt.verify(token, JWT_SECRET);
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      include: {
+        department: { select: { id: true, name: true, code: true } },
+        featureOverrides: true
+      }
+    });
+
+    if (user && user.isActive) {
+      user.features = featuresFor(user);
+      req.user = user;
+    }
+  } catch {
+    // Ignore invalid/expired token on optional auth routes
+  }
+  next();
+}
+
 /** Role gate: allow(['ADMIN', 'SECURITY']) */
 export function allow(roles) {
   return (req, res, next) => {

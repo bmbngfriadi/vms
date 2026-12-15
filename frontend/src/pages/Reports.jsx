@@ -93,10 +93,10 @@ export default function Reports() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+        <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
           {t('reports.title', 'Laporan Kunjungan')}
         </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
           {t('reports.subtitle', 'Rekapitulasi data tamu berdasarkan periode dan status.')}
         </p>
       </div>

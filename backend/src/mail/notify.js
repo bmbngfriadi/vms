@@ -30,7 +30,7 @@ async function drain() {
             channel: 'EMAIL',
             recipient: job.recipient,
             type: job.type,
-            message: `[${job.subject}] ${job.text || ''}`.trim(),
+            message: job.logMessage || `[${job.subject}] ${job.text || ''}`.trim(),
             status: 'FAILED',
             error: !cfg.enabled
               ? 'Notifikasi email dinonaktifkan (SMTP_ENABLED=false)'
@@ -72,7 +72,7 @@ async function drain() {
           channel: 'EMAIL',
           recipient: job.recipient,
           type: job.type,
-          message: `[${job.subject}] ${job.text || ''}`.trim(),
+          message: job.logMessage || `[${job.subject}] ${job.text || ''}`.trim(),
           status: sent ? 'SENT' : 'FAILED',
           error: sent ? null : lastError,
           attempts: attempt
@@ -97,7 +97,7 @@ async function drain() {
 /**
  * Kirim notifikasi email secara asinkron (tidak memblokir response HTTP).
  */
-export function notifyEmail({ visitId, recipient, type, subject, text, html, attachments = [] }) {
+export function notifyEmail({ visitId, recipient, type, subject, text, html, attachments = [], logMessage = null }) {
   const email = normalizeEmail(recipient);
   if (!email) {
     return false;
@@ -115,7 +115,8 @@ export function notifyEmail({ visitId, recipient, type, subject, text, html, att
     subject: subject || 'Notifikasi VMS System',
     text: text || '',
     html: html || '',
-    attachments
+    attachments,
+    logMessage
   });
   drain().catch((e) => console.error('[MailNotify] Queue error:', e.message));
   return true;

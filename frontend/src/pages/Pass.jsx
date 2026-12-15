@@ -157,7 +157,7 @@ export default function Pass() {
 
     try {
       // Validasi identitas tamu: wajib ada jika PIC belum melampirkannya
-      if (!data?.identityPhoto && !securityPhoto) {
+      if (!data?.identityPhoto && !data?.hasIdentityPhoto && !securityPhoto) {
         setActionErrorMsg('Foto identitas tamu (KTP/SIM/Paspor) wajib diambil oleh Security sebelum konfirmasi masuk.');
         customAlert({
           title: 'Foto Identitas Diperlukan',
@@ -559,6 +559,13 @@ export default function Pass() {
                     </div>
                   </div>
                 </div>
+              ) : data.hasIdentityPhoto ? (
+                <div className="pt-2.5 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2 p-1.5 text-xs text-emerald-700 dark:text-emerald-300">
+                  <ShieldCheck size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <span className="font-medium">
+                    Foto identitas (KTP/SIM) sudah tersimpan &amp; terverifikasi secara aman di sistem.
+                  </span>
+                </div>
               ) : (
                 <div className="pt-2.5 border-t border-slate-200/60 dark:border-slate-700/60 flex items-center gap-2 p-1.5 text-xs text-amber-700 dark:text-amber-300">
                   <AlertCircle size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
@@ -579,7 +586,7 @@ export default function Pass() {
                   </div>
 
                   {/* Wajib ambil foto identitas jika PIC belum melampirkan */}
-                  {!data.identityPhoto && (
+                  {!data.identityPhoto && !data.hasIdentityPhoto && (
                     <div className="p-3.5 rounded-2xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 space-y-3">
                       <div className="flex items-start gap-2">
                         <AlertCircle size={18} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />

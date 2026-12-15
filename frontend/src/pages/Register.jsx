@@ -100,24 +100,13 @@ export default function Register() {
           phone: form.phone
         });
 
-        if (res?.found && res?.visitor?.identityPhoto) {
+        if (res?.found && res?.visitor?.hasSavedIdentity) {
           setReturningVisitor(res.visitor);
           setUseExistingPhoto(true);
-          setForm((curr) => {
-            const nextIdNum = curr.identityNumber || res.visitor.identityNumber || '';
-            const names = [...(curr.guestNames || [emptyGuestEntry()])];
-            if (typeof names[0] === 'object' && names[0]) {
-              names[0] = { ...names[0], identityNumber: nextIdNum };
-            }
-            return {
-              ...curr,
-              email: curr.email || res.visitor.email || '',
-              identityPhoto: res.visitor.identityPhoto,
-              identityNumber: nextIdNum,
-              company: curr.company || res.visitor.company || '',
-              guestNames: names
-            };
-          });
+          setForm((curr) => ({
+            ...curr,
+            company: curr.company || res.visitor.company || ''
+          }));
         } else {
           // Jika nama atau nomor WA tidak cocok dengan database
           if (returningVisitor) {
@@ -254,13 +243,15 @@ export default function Register() {
     e.preventDefault();
     setError('');
 
-    if (!form.identityPhoto) {
+    const usingSaved = Boolean(returningVisitor && useExistingPhoto);
+
+    if (!form.identityPhoto && !usingSaved) {
       setError(t('register.photo_required_alert', 'Foto identitas (KTP/SIM/Paspor) wajib dilampirkan.'));
       window.scrollTo({ top: 120, behavior: 'smooth' });
       return;
     }
 
-    if (!(form.identityNumber || '').trim()) {
+    if (!(form.identityNumber || '').trim() && !(usingSaved && returningVisitor?.identityHint)) {
       setError('No. Identitas (KTP/SIM/Paspor) wajib diisi.');
       window.scrollTo({ top: 240, behavior: 'smooth' });
       return;
@@ -321,6 +312,7 @@ export default function Register() {
 
       const data = await endpoints.publicRegister({
         ...form,
+        useSavedIdentity: usingSaved,
         numberOfVisitors: visitorsCount,
         guestNames: payloadGuestNames
       });
@@ -568,28 +560,23 @@ export default function Register() {
 
                       <div className="flex items-start sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-slate-900/80 p-2.5 sm:p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 min-w-0">
                         <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => setPreviewPhotoModal(true)}
-                            className="relative group shrink-0 cursor-pointer overflow-hidden rounded-xl border border-emerald-300 dark:border-emerald-700 shadow-xs"
-                            title="Klik untuk melihat foto lebih besar"
+                          <div
+                            className="w-14 h-11 sm:w-16 sm:h-12 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-100/80 dark:bg-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-300 shrink-0"
+                            title="Identitas tersimpan dan terverifikasi secara aman"
                           >
-                            <img
-                              src={form.identityPhoto || returningVisitor.identityPhoto}
-                              alt="Foto Identitas Tersimpan"
-                              className="w-14 h-11 sm:w-20 sm:h-14 object-cover group-hover:scale-105 transition-transform"
-                            />
-                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                              <Eye size={15} />
-                            </div>
-                          </button>
+                            <ShieldCheck size={22} />
+                          </div>
 
                           <div className="flex-1 min-w-0">
                             <p className="text-xs sm:text-[13px] font-bold text-slate-900 dark:text-white truncate">
                               {form.fullName}
                             </p>
                             <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                              {form.identityNumber ? `No. Identitas: ${form.identityNumber}` : 'Foto Identitas Tersedia'}
+                              {form.identityNumber
+                                ? `No. Identitas: ${form.identityNumber}`
+                                : returningVisitor.identityHint
+                                ? `No. Identitas: ${returningVisitor.identityHint}`
+                                : 'Foto Identitas Tersedia'}
                             </p>
                             <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5 break-words">
                               ✓ Foto KTP otomatis digunakan, tidak perlu foto manual lagi

@@ -36,7 +36,7 @@ async function drain() {
             visitId: job.visitId || null,
             recipient: job.recipient,
             type: job.type,
-            message: job.message,
+            message: job.logMessage || job.message,
             status: 'FAILED',
             error: `Gateway WhatsApp belum terhubung (status: ${wa.status})`,
             attempts: 1
@@ -73,7 +73,7 @@ async function drain() {
           visitId: job.visitId || null,
           recipient: job.recipient,
           type: job.type,
-          message: job.message,
+          message: job.logMessage || job.message,
           status: sent ? 'SENT' : 'FAILED',
           error: sent ? null : lastError,
           attempts: attempt
@@ -99,14 +99,14 @@ async function drain() {
 /**
  * Kirim pesan WhatsApp secara asinkron (tidak memblokir response HTTP).
  */
-export function notify({ visitId, recipient, type, message, imageBuffer }) {
+export function notify({ visitId, recipient, type, message, imageBuffer, logMessage = null }) {
   const phone = normalizePhone(recipient);
   if (!phone) {
     console.warn(`[Notify] Nomor tidak valid, pesan ${type} dilewati: ${recipient}`);
     return false;
   }
 
-  queue.push({ visitId, recipient: phone, type, message, imageBuffer });
+  queue.push({ visitId, recipient: phone, type, message, imageBuffer, logMessage });
   drain().catch((e) => console.error('[Notify] Queue error:', e.message));
   return true;
 }

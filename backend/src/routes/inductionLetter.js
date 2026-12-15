@@ -240,7 +240,7 @@ router.post(
 
       // Siapkan daftar peserta; jika > 5 orang, buat halaman tambahan dengan template FM-SHE-36 yang sama persis
       const validParticipants = Array.isArray(participants)
-        ? participants.filter(
+        ? participants.slice(0, 100).filter(
             (p) =>
               p &&
               (cleanStr(p.nama) ||

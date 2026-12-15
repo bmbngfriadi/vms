@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import rateLimit from 'express-rate-limit';
 import prisma from '../db.js';
@@ -9,6 +10,12 @@ import { notifyEmail } from '../mail/notify.js';
 import { passwordResetOtpEmail, passwordResetSuccessEmail } from '../mail/templates.js';
 
 const router = express.Router();
+const otpAttempts = new Map();
+const MAX_OTP_ATTEMPTS = 5;
+
+function hashOtp(otp) {
+  return crypto.createHash('sha256').update(String(otp)).digest('hex');
+}
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -111,7 +118,11 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
     });
 
     if (!user) {
-      return res.status(404).json({ error: 'Akun dengan data tersebut tidak ditemukan dalam sistem.' });
+      return res.json({
+        ok: true,
+        message: 'Jika akun terdaftar dan aktif, kode verifikasi OTP telah dikirimkan ke WhatsApp / Email Anda.',
+        phoneHint: ''
+      });
     }
 
     if (!user.phone && !user.email) {
@@ -122,21 +133,23 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
 
     const targetPhone = user.phone ? normalizePhone(user.phone) || user.phone : null;
 
-    // Generate 6-digit OTP acak
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    // Generate 6-digit OTP secara kriptografis
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpHash = hashOtp(otp);
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 menit
 
-    // Batalkan token sebelumnya yang belum dipakai
+    // Batalkan token sebelumnya yang belum dipakai & reset hitungan percobaan gagal
+    otpAttempts.delete(user.id);
     await prisma.passwordReset.updateMany({
       where: { userId: user.id, isUsed: false },
       data: { isUsed: true }
     });
 
-    // Buat data token baru
+    // Simpan hash OTP di database
     await prisma.passwordReset.create({
       data: {
         userId: user.id,
-        otp,
+        otp: otpHash,
         expiresAt
       }
     });
@@ -169,7 +182,8 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
       notify({
         recipient: targetPhone,
         type: 'PASSWORD_RESET',
-        message: waText
+        message: waText,
+        logMessage: '[OTP Reset Kata Sandi dikirim via WhatsApp — kode dirahasiakan]'
       });
 
       maskedPhone =
@@ -187,7 +201,8 @@ router.post('/forgot-password', forgotLimiter, async (req, res) => {
         type: 'PASSWORD_RESET',
         subject: mailTpl.subject,
         text: mailTpl.text,
-        html: mailTpl.html
+        html: mailTpl.html,
+        logMessage: '[OTP Reset Kata Sandi dikirim via Email — kode dirahasiakan]'
       });
       const [localPart, domainPart] = user.email.split('@');
       maskedEmail =
@@ -240,14 +255,14 @@ router.post('/reset-password', forgotLimiter, async (req, res) => {
     });
 
     if (!user) {
-      return res.status(404).json({ error: 'Akun tidak ditemukan' });
+      return res.status(400).json({ error: 'Kode OTP salah atau telah kadaluarsa. Silakan minta kode baru.' });
     }
 
     // Cari entri reset password yang cocok dan masih aktif
     const resetEntry = await prisma.passwordReset.findFirst({
       where: {
         userId: user.id,
-        otp: inputOtp,
+        otp: hashOtp(inputOtp),
         isUsed: false,
         expiresAt: { gte: new Date() }
       },
@@ -255,8 +270,21 @@ router.post('/reset-password', forgotLimiter, async (req, res) => {
     });
 
     if (!resetEntry) {
+      const fails = (otpAttempts.get(user.id) || 0) + 1;
+      otpAttempts.set(user.id, fails);
+      if (fails >= MAX_OTP_ATTEMPTS) {
+        await prisma.passwordReset.updateMany({
+          where: { userId: user.id, isUsed: false },
+          data: { isUsed: true }
+        });
+        otpAttempts.delete(user.id);
+        return res.status(429).json({
+          error: 'Terlalu banyak percobaan OTP gagal. Kode OTP telah dibatalkan, silakan minta kode baru.'
+        });
+      }
       return res.status(400).json({ error: 'Kode OTP salah atau telah kadaluarsa. Silakan minta kode baru.' });
     }
+    otpAttempts.delete(user.id);
 
     const hashedPassword = await bcrypt.hash(pass, 10);
 

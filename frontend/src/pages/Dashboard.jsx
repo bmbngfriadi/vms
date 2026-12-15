@@ -61,10 +61,10 @@ export default function Dashboard() {
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-lg font-semibold text-slate-900 dark:text-white">
+          <h1 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight">
             {t('dashboard.title', 'Dashboard Kunjungan')}
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
             {t('dashboard.subtitle', 'Ringkasan aktivitas tamu dan operasional pabrik Semen Merah Putih — Plant Batam hari ini.')}
           </p>
         </div>
@@ -148,21 +148,28 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="card p-4 sm:p-5 lg:col-span-2">
-          <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-            {t('dashboard.trend_7d', 'Kunjungan 7 Hari Terakhir')}
-          </h2>
-          <div className="mt-5 flex items-end justify-between gap-1.5 sm:gap-2 h-44">
-            {series.map((t) => (
-              <div key={t.day} className="flex-1 flex flex-col items-center justify-end gap-2 h-full">
-                <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300">{t.count}</div>
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+              {t('dashboard.trend_7d', 'Kunjungan 7 Hari Terakhir')}
+            </h2>
+            <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+              Total 7 hari: <b className="text-slate-700 dark:text-slate-200 tabular-nums">{series.reduce((a, b) => a + b.count, 0)}</b>
+            </span>
+          </div>
+          <div className="mt-5 flex items-end justify-between gap-1.5 sm:gap-2 h-44 border-b border-slate-200 dark:border-slate-800 pb-2">
+            {series.map((item) => (
+              <div key={item.day} className="flex-1 flex flex-col items-center justify-end gap-1.5 h-full group">
+                <div className="text-[11px] font-bold tabular-nums text-slate-600 dark:text-slate-300 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
+                  {item.count}
+                </div>
                 <div
-                  className={`w-5 sm:w-7 md:w-9 rounded-t transition-all duration-500 ease-out ${
-                    t.count > 0 ? 'bg-brand-500 hover:bg-brand-600' : 'bg-slate-200 dark:bg-slate-800'
+                  className={`w-6 sm:w-8 md:w-10 rounded-t-md transition-all duration-300 ${
+                    item.count > 0 ? 'bg-brand-500 group-hover:bg-brand-600' : 'bg-slate-200 dark:bg-slate-800'
                   }`}
-                  style={{ height: `${t.count > 0 ? Math.max(6, (t.count / maxTrend) * 110) : 4}px` }}
+                  style={{ height: `${item.count > 0 ? Math.max(8, (item.count / maxTrend) * 108) : 4}px` }}
                 />
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
-                  {t.date.toLocaleDateString(lang === 'en' ? 'en-US' : lang === 'zh' ? 'zh-CN' : 'id-ID', { day: '2-digit', month: 'short' })}
+                <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                  {item.date.toLocaleDateString(lang === 'en' ? 'en-US' : lang === 'zh' ? 'zh-CN' : 'id-ID', { day: '2-digit', month: 'short' })}
                 </div>
               </div>
             ))}
@@ -321,19 +328,21 @@ export default function Dashboard() {
 
 function Stat({ icon: Icon, label, value, tone }) {
   const tones = {
-    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/60 dark:border-amber-900/40',
-    emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/60 dark:border-emerald-900/40',
+    amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/70 dark:border-amber-900/50',
+    emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-900/50',
     slate: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 border border-slate-200 dark:border-slate-700',
-    red: 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/60 dark:border-brand-900/40',
-    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/60 dark:border-blue-900/40'
+    red: 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/70 dark:border-brand-900/50',
+    blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/70 dark:border-blue-900/50'
   };
   return (
-    <div className="card p-4">
-      <div className={`w-9 h-9 rounded-md flex items-center justify-center ${tones[tone]}`}>
-        <Icon size={17} />
+    <div className="card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+      <div className="flex items-center justify-between gap-2">
+        <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${tones[tone]}`}>
+          <Icon size={17} />
+        </div>
       </div>
-      <div className="mt-3 text-2xl font-semibold text-slate-900 dark:text-white">{value}</div>
-      <div className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{label}</div>
+      <div className="mt-3 text-2xl font-extrabold text-slate-900 dark:text-white tabular-nums tracking-tight">{value}</div>
+      <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">{label}</div>
     </div>
   );
 }

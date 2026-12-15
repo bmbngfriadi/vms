@@ -73,7 +73,10 @@ router.post('/test', authenticate, allow(['ADMIN']), async (req, res) => {
 router.get('/logs', authenticate, allow(['ADMIN', 'MANAGEMENT']), async (req, res) => {
   const take = Math.min(Math.max(parseInt(req.query.limit, 10) || 50, 1), 200);
   const channel = req.query.channel ? String(req.query.channel).toUpperCase() : null;
-  const where = channel && ['WHATSAPP', 'EMAIL'].includes(channel) ? { channel } : {};
+  const where = {
+    ...(channel && ['WHATSAPP', 'EMAIL'].includes(channel) ? { channel } : {}),
+    ...(req.user.role !== 'ADMIN' ? { type: { not: 'PASSWORD_RESET' } } : {})
+  };
   const logs = await prisma.notificationLog.findMany({
     where,
     orderBy: { createdAt: 'desc' },

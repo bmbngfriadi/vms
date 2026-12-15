@@ -4,7 +4,7 @@ import rateLimit from 'express-rate-limit';
 import QRCode from 'qrcode';
 import ExcelJS from 'exceljs';
 import prisma from '../db.js';
-import { authenticate, allow, requireFeature } from '../middleware/auth.js';
+import { authenticate, optionalAuthenticate, allow, requireFeature } from '../middleware/auth.js';
 import { normalizePhone } from '../wa/client.js';
 import { notify } from '../wa/notify.js';
 import * as msg from '../wa/messages.js';
@@ -24,11 +24,47 @@ const APP_URL = (process.env.PUBLIC_APP_URL || 'http://localhost').replace(/\/$/
 
 const newToken = () => crypto.randomBytes(24).toString('base64url');
 
+function maskPhone(phone) {
+  const s = String(phone || '').trim();
+  if (s.length <= 6) return s ? '***' : '';
+  return `${s.slice(0, 4)}****${s.slice(-3)}`;
+}
+
+function maskIdentity(num) {
+  const s = String(num || '').trim();
+  if (!s) return '';
+  if (s.length <= 6) return '****';
+  return `${s.slice(0, 4)}${'*'.repeat(Math.max(4, s.length - 8))}${s.slice(-4)}`;
+}
+
+function sanitizeSpreadsheetCell(val) {
+  if (val === null || val === undefined) return '';
+  const str = String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    return `'${str}`;
+  }
+  return str;
+}
+
+function validateIdentityPhoto(photo) {
+  if (!photo) return { ok: true, value: null };
+  const s = String(photo).trim();
+  const match = s.match(/^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=]+)$/i);
+  if (!match) {
+    return { ok: false, error: 'Format foto identitas harus berupa gambar JPEG, PNG, atau WEBP yang valid' };
+  }
+  const approxBytes = Math.floor((match[2].length * 3) / 4);
+  if (approxBytes > 5 * 1024 * 1024) {
+    return { ok: false, error: 'Ukuran foto identitas melebihi batas maksimal 5 MB' };
+  }
+  return { ok: true, value: s };
+}
+
 function requestBaseUrl(req) {
-  // Jika PUBLIC_APP_URL belum dikonfigurasi, pakai host yang sedang diakses
-  // (misalnya IP LAN server) agar QR dapat dibuka dari HP.
   if (APP_URL && !/localhost|127\.0\.0\.1/i.test(APP_URL)) return APP_URL;
-  if (req?.get('host')) return `${req.protocol}://${req.get('host')}`;
+  if (process.env.NODE_ENV !== 'production' && req?.get('host')) {
+    return `${req.protocol}://${req.get('host')}`;
+  }
   return APP_URL;
 }
 
@@ -77,7 +113,7 @@ export function normalizeGuestNames(
   count = 1,
   fallbackIdentityNumber = ''
 ) {
-  const targetCount = Math.max(1, parseInt(count, 10) || 1);
+  const targetCount = Math.min(50, Math.max(1, parseInt(count, 10) || 1));
   let list = [];
 
   if (Array.isArray(guestNames) && guestNames.length > 0) {
@@ -250,7 +286,7 @@ function formatVisit(visit, viewer) {
     phone: canSeeContact ? visit.visitor?.phone : null,
     email: canSeeContact ? visit.visitor?.email || null : null,
     identityNumber: canSeeContact ? visit.visitor?.identityNumber : null,
-    identityPhoto: visit.identityPhoto || visit.visitor?.identityPhoto || null,
+    identityPhoto: canSeeContact ? (visit.identityPhoto || visit.visitor?.identityPhoto || null) : null,
     department: visit.department,
     picUser: visit.picUser,
     picNameManual: visit.picNameManual,
@@ -688,7 +724,13 @@ async function notifyCheckOut(visit) {
 
 publicRouter.get('/walkin-qr', async (req, res) => {
   try {
-    const origin = req.query.url || `${requestBaseUrl(req)}/register`;
+    const base = requestBaseUrl(req);
+    const defaultUrl = `${base}/register`;
+    const requested = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const origin =
+      requested && (requested.startsWith(base) || requested.startsWith(APP_URL))
+        ? requested
+        : defaultUrl;
     const qr = await QRCode.toDataURL(origin, {
       margin: 2,
       width: 600,
@@ -732,7 +774,15 @@ publicRouter.get('/pics', async (req, res) => {
 // PUBLIC: auto-lookup data tamu berulang berdasarkan nama & WhatsApp
 // ============================================================
 
-publicRouter.post('/lookup-visitor', async (req, res) => {
+const lookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Terlalu banyak percobaan pencarian. Coba lagi nanti.' }
+});
+
+publicRouter.post('/lookup-visitor', lookupLimiter, async (req, res) => {
   try {
     const { fullName, phone } = req.body || {};
     if (!fullName || !phone) {
@@ -783,13 +833,10 @@ publicRouter.post('/lookup-visitor', async (req, res) => {
     return res.json({
       found: true,
       visitor: {
-        id: matched.id,
         fullName: matched.fullName,
-        phone: matched.phone,
-        email: matched.email || '',
         company: matched.company || '',
-        identityNumber: matched.identityNumber || '',
-        identityPhoto: storedPhoto
+        hasSavedIdentity: true,
+        identityHint: maskIdentity(matched.identityNumber)
       }
     });
   } catch (err) {
@@ -812,7 +859,7 @@ const registerLimiter = rateLimit({
 
 // Helper parsing & validasi daftar nama & identitas tamu rombongan
 function parseGuestNames(leaderName, count, inputGuestNames, leaderIdentityNumber = '') {
-  const total = Math.max(1, parseInt(count, 10) || 1);
+  const total = Math.min(50, Math.max(1, parseInt(count, 10) || 1));
   let rawList = [];
 
   if (Array.isArray(inputGuestNames)) {
@@ -891,13 +938,19 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       destinationArea,
       entryGate,
       entryGateOther,
-      workDescription
+      workDescription,
+      useSavedIdentity
     } = req.body || {};
 
-    if (!fullName || !phone || !String(identityNumber || '').trim() || !String(company || '').trim() || !departmentId || !picUserId || !purpose) {
+    if (!fullName || !phone || !String(company || '').trim() || !departmentId || !picUserId || !purpose) {
       return res.status(400).json({
-        error: 'Nama, nomor WhatsApp, nomor identitas, perusahaan/instansi, departemen, PIC, dan keperluan wajib diisi'
+        error: 'Nama, nomor WhatsApp, perusahaan/instansi, departemen, PIC, dan keperluan wajib diisi'
       });
+    }
+
+    const photoCheck = validateIdentityPhoto(identityPhoto);
+    if (!photoCheck.ok) {
+      return res.status(400).json({ error: photoCheck.error });
     }
 
     const cleanEmail = email ? normalizeEmail(email) : null;
@@ -935,12 +988,12 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       (v) => (v.fullName || '').trim().toLowerCase() === cleanName
     );
 
-    let finalPhoto = identityPhoto || null;
-    let finalNik = identityNumber ? String(identityNumber).replace(/\D/g, '') : null;
+    let finalPhoto = photoCheck.value || null;
+    let finalNik = identityNumber ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase() : null;
 
     if (matchedVisitor) {
       // Tamu berulang terverifikasi
-      if (!finalPhoto) {
+      if (!finalPhoto && (useSavedIdentity || !identityPhoto)) {
         finalPhoto =
           matchedVisitor.identityPhoto ||
           matchedVisitor.visits?.find((vi) => !!vi.identityPhoto)?.identityPhoto ||
@@ -951,12 +1004,16 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       }
     } else {
       // Tamu baru atau nama berbeda dengan data yang ada pada nomor WhatsApp ini
-      if (!finalPhoto) {
+      if (!finalPhoto || !finalNik) {
         return res.status(400).json({
           error:
-            'Nama lengkap atau nomor WhatsApp belum terdaftar / berbeda. Tamu diwajibkan mengambil/mengunggah foto identitas.'
+            'Nama lengkap atau nomor WhatsApp belum terdaftar / berbeda. Tamu diwajibkan mengisi nomor identitas dan mengambil/mengunggah foto identitas.'
         });
       }
+    }
+
+    if (!finalNik) {
+      return res.status(400).json({ error: 'Nomor identitas wajib diisi.' });
     }
 
     const dept = await prisma.department.findUnique({ where: { id: departmentId } });
@@ -1091,7 +1148,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
 // PUBLIC: halaman pass tamu (berdasarkan token acak, bukan nomor kunjungan)
 // ============================================================
 
-publicRouter.get('/pass/:token', async (req, res) => {
+publicRouter.get('/pass/:token', optionalAuthenticate, async (req, res) => {
   try {
     const tokenRow = await prisma.qrToken.findUnique({
       where: { token: req.params.token },
@@ -1099,6 +1156,11 @@ publicRouter.get('/pass/:token', async (req, res) => {
     });
 
     if (!tokenRow) return res.status(404).json({ error: 'Barcode pass tidak valid atau tidak ditemukan' });
+    if (tokenRow.expiresAt && new Date(tokenRow.expiresAt) < new Date()) {
+      return res.status(410).json({ error: 'Barcode pass telah kedaluwarsa' });
+    }
+
+    const canSeePii = ['ADMIN', 'SECURITY'].includes(req.user?.role);
 
     const visit = tokenRow.visit;
     const tokenType = tokenRow.type; // 'CHECK_IN' | 'CHECK_OUT'
@@ -1137,6 +1199,18 @@ publicRouter.get('/pass/:token', async (req, res) => {
       });
     }
 
+    const rawPhoto = visit.identityPhoto || visit.visitor.identityPhoto || null;
+    const rawGuests = normalizeGuestNames(
+      visit.guestNames,
+      visit.visitor?.fullName,
+      visit.badgeNumber,
+      visit.numberOfVisitors,
+      canSeePii ? (visit.visitor?.identityNumber || '') : ''
+    );
+    const safeGuests = canSeePii
+      ? rawGuests
+      : rawGuests.map(({ identityNumber: _id, ...rest }) => rest);
+
     res.json({
       id: visit.id,
       token: req.params.token,
@@ -1145,21 +1219,17 @@ publicRouter.get('/pass/:token', async (req, res) => {
       visitNumber: visit.visitNumber,
       visitorName: visit.visitor.fullName,
       company: visit.visitor.company,
-      phone: visit.visitor.phone,
-      identityNumber: visit.visitor.identityNumber,
-      identityPhoto: visit.identityPhoto || visit.visitor.identityPhoto,
+      phone: canSeePii ? visit.visitor.phone : maskPhone(visit.visitor.phone),
+      identityNumber: canSeePii ? visit.visitor.identityNumber : maskIdentity(visit.visitor.identityNumber),
+      identityPhoto: canSeePii ? rawPhoto : null,
+      hasIdentityPhoto: Boolean(rawPhoto),
       department: visit.department.name,
       departmentId: visit.departmentId,
       picUserId: visit.picUserId,
       picName: visit.picUser?.name || visit.picNameManual,
       purpose: visit.purpose,
       numberOfVisitors: visit.numberOfVisitors || 1,
-      guestNames: normalizeGuestNames(
-        visit.guestNames,
-        visit.visitor?.fullName,
-        visit.badgeNumber,
-        visit.numberOfVisitors
-      ),
+      guestNames: safeGuests,
       vehiclePlate: visit.vehiclePlate,
       badgeNumber: visit.badgeNumber,
       note: visit.note,
@@ -1226,9 +1296,13 @@ publicRouter.post('/pass/:token/check-in', async (req, res) => {
     if (!pic || !pic.isActive) return res.status(400).json({ error: 'PIC tidak valid atau tidak aktif' });
 
     // Validasi identitas tamu: jika PIC belum melampirkan foto identitas, Security wajib melampirkannya saat check-in
+    const photoCheck = validateIdentityPhoto(identityPhoto);
+    if (!photoCheck.ok) {
+      return res.status(400).json({ error: photoCheck.error });
+    }
     const existingPhoto = existing.identityPhoto || existing.visitor?.identityPhoto;
-    const finalPhoto = identityPhoto || existingPhoto || null;
-    const finalNumber = identityNumber ? String(identityNumber).replace(/\D/g, '') : (existing.visitor?.identityNumber || null);
+    const finalPhoto = photoCheck.value || existingPhoto || null;
+    const finalNumber = identityNumber ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase() : (existing.visitor?.identityNumber || null);
 
     if (!finalPhoto) {
       return res.status(400).json({
@@ -1288,7 +1362,7 @@ publicRouter.post('/pass/:token/check-in', async (req, res) => {
     });
   } catch (err) {
     console.error('[PublicCheckIn] error:', err);
-    res.status(500).json({ error: 'Gagal memproses check-in: ' + err.message });
+    res.status(500).json({ error: 'Gagal memproses check-in' });
   }
 });
 
@@ -1347,7 +1421,7 @@ publicRouter.post('/pass/:token/check-out', async (req, res) => {
     });
   } catch (err) {
     console.error('[PublicCheckOut] error:', err);
-    res.status(500).json({ error: 'Gagal memproses check-out: ' + err.message });
+    res.status(500).json({ error: 'Gagal memproses check-out' });
   }
 });
 
@@ -1799,6 +1873,9 @@ router.get('/', authenticate, async (req, res) => {
     const skip = (Math.max(parseInt(page, 10) || 1, 1) - 1) * take;
 
     const where = {};
+    if (req.user.role === 'PIC') {
+      where.picUserId = req.user.id;
+    }
     const andClauses = [];
 
     if (status && status !== 'ALL') {
@@ -1879,6 +1956,9 @@ router.get('/:id', authenticate, async (req, res) => {
   }
   const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
   if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
+  if (req.user.role === 'PIC' && visit.picUserId !== req.user.id) {
+    return res.status(403).json({ error: 'Anda tidak memiliki akses ke kunjungan ini' });
+  }
   res.json(formatVisit(visit, req.user));
 });
 
@@ -2302,10 +2382,14 @@ async function handleExcelExport(req, res) {
         const isLeader = g.isLeader || gIdx === 0;
         const guestName = g.name || (isLeader ? (v.visitor?.fullName || '-') : `Tamu ${gIdx + 1}`);
         const guestBadge = g.badge || (isLeader ? (v.badgeNumber || '-') : '-');
-        const guestIdNumber = g.identityNumber || (isLeader ? (v.visitor?.identityNumber || '') : '');
-        const guestIdLabel = guestIdNumber
-          ? (g.identityType ? `${g.identityType}: ${guestIdNumber}` : guestIdNumber)
+        const canSeePii = ['ADMIN', 'SECURITY'].includes(req.user?.role);
+        const rawIdNum = g.identityNumber || (isLeader ? (v.visitor?.identityNumber || '') : '');
+        const maskedOrRawId = canSeePii ? rawIdNum : maskIdentity(rawIdNum);
+        const guestIdLabel = maskedOrRawId
+          ? (g.identityType ? `${g.identityType}: ${maskedOrRawId}` : maskedOrRawId)
           : '-';
+        const rawPhone = isLeader ? (v.visitor?.phone || '-') : '-';
+        const safePhone = rawPhone === '-' ? '-' : (canSeePii ? rawPhone : maskPhone(rawPhone));
         const roleText = isLeader
           ? 'Penanggung Jawab'
           : `Rekan Rombongan (${gIdx + 1}/${guests.length})`;
@@ -2321,21 +2405,21 @@ async function handleExcelExport(req, res) {
 
         const rowValues = [
           guestCounter,
-          v.visitNumber || '-',
-          guestName,
-          roleText,
-          guestBadge,
-          guestIdLabel,
-          v.visitor?.company || '-',
-          isLeader ? (v.visitor?.phone || '-') : '-',
-          v.department?.name || '-',
-          v.picUser?.name || v.picNameManual || '-',
-          v.purpose || '-',
-          AREA_MAP[v.destinationArea] || v.destinationArea || 'Kantor',
-          inductionText,
-          v.vehiclePlate || '-',
-          TYPE_MAP[v.visitType] || v.visitType || '-',
-          STATUS_MAP[v.status] || v.status || '-',
+          sanitizeSpreadsheetCell(v.visitNumber || '-'),
+          sanitizeSpreadsheetCell(guestName),
+          sanitizeSpreadsheetCell(roleText),
+          sanitizeSpreadsheetCell(guestBadge),
+          sanitizeSpreadsheetCell(guestIdLabel),
+          sanitizeSpreadsheetCell(v.visitor?.company || '-'),
+          sanitizeSpreadsheetCell(safePhone),
+          sanitizeSpreadsheetCell(v.department?.name || '-'),
+          sanitizeSpreadsheetCell(v.picUser?.name || v.picNameManual || '-'),
+          sanitizeSpreadsheetCell(v.purpose || '-'),
+          sanitizeSpreadsheetCell(AREA_MAP[v.destinationArea] || v.destinationArea || 'Kantor'),
+          sanitizeSpreadsheetCell(inductionText),
+          sanitizeSpreadsheetCell(v.vehiclePlate || '-'),
+          sanitizeSpreadsheetCell(TYPE_MAP[v.visitType] || v.visitType || '-'),
+          sanitizeSpreadsheetCell(STATUS_MAP[v.status] || v.status || '-'),
           v.checkInAt ? new Date(v.checkInAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-',
           v.checkOutAt ? new Date(v.checkOutAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-',
           durationMins != null ? durationMins : '-'

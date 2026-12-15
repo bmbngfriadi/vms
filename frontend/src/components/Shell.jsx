@@ -91,8 +91,8 @@ function SidebarNav({ items, onNavigate, t }) {
           end={item.to === '/'}
           onClick={onNavigate}
           className={({ isActive }) =>
-            `flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-colors ${isActive
-              ? 'bg-brand-500 text-white font-semibold shadow-xs'
+            `flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-semibold transition-colors ${isActive
+              ? 'bg-brand-500 text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/60 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
             }`
           }

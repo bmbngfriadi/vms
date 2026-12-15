@@ -422,6 +422,9 @@ export const EXACT_ID_TO_EN = {
   'others': 'Others',
   'masukkan nama gerbang / pos masuk...': 'Enter gate / entry post name...',
   'nama gerbang pos masuk (others) wajib diisi.': 'Custom entry gate name (Others) is required.',
+  'total 7 hari:': '7-day total:',
+  'foto identitas (ktp/sim) sudah tersimpan & terverifikasi secara aman di sistem.':
+    'ID photo (KTP/SIM) is securely stored and verified in the system.',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': 'Can be used as an alternative login identifier.',

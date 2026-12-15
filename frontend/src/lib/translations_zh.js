@@ -418,6 +418,9 @@ export const EXACT_ID_TO_ZH = {
   'others': '其他',
   'masukkan nama gerbang / pos masuk...': '请输入岗亭或入口名称…',
   'nama gerbang pos masuk (others) wajib diisi.': '请填写自定义入厂岗亭名称（其他）。',
+  'total 7 hari:': '近7天总计：',
+  'foto identitas (ktp/sim) sudah tersimpan & terverifikasi secara aman di sistem.':
+    '证件照（身份证/驾照）已在系统中安全保存并完成核验。',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': '可用作邮箱之外的备用登录账号。',
