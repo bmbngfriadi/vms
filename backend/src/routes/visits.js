@@ -1034,8 +1034,11 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
       (v) => (v.fullName || '').trim().toLowerCase() === cleanName
     );
 
+    const rawNikInput = identityNumber && !String(identityNumber).includes('*')
+      ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+      : '';
     let finalPhoto = photoCheck.value || null;
-    let finalNik = identityNumber ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase() : null;
+    let finalNik = rawNikInput || null;
 
     if (matchedVisitor) {
       // Tamu berulang terverifikasi
@@ -1060,6 +1063,10 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
 
     if (!finalNik) {
       return res.status(400).json({ error: 'Nomor identitas wajib diisi.' });
+    }
+    if (Array.isArray(parsedVisitors?.guestNames) && parsedVisitors.guestNames[0]) {
+      parsedVisitors.guestNames[0].identityNumber = finalNik;
+      if (!parsedVisitors.guestNames[0].identityType) parsedVisitors.guestNames[0].identityType = 'KTP';
     }
 
     const dept = await prisma.department.findUnique({ where: { id: departmentId } });

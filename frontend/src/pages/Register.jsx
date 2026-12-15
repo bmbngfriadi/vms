@@ -131,6 +131,7 @@ export default function Register() {
               ...curr,
               phone: curr.phone || v.phone || '',
               email: curr.email || v.email || '',
+              identityNumber: curr.identityNumber || v.identityHint || '',
               company: curr.company || v.company || '',
               departmentId: curr.departmentId || lv?.departmentId || '',
               picUserId: curr.picUserId || lv?.picUserId || '',
@@ -333,11 +334,12 @@ export default function Register() {
 
     setLoading(true);
     try {
+      const cleanSubmitNik = (form.identityNumber || '').includes('*') ? '' : (form.identityNumber || '').trim();
       const payloadGuestNames = [
         {
           name: form.fullName.trim(),
           identityType: 'KTP',
-          identityNumber: (form.identityNumber || '').trim()
+          identityNumber: cleanSubmitNik
         }
       ];
       for (let i = 1; i < visitorsCount; i++) {
@@ -349,6 +351,7 @@ export default function Register() {
 
       const data = await endpoints.publicRegister({
         ...form,
+        identityNumber: cleanSubmitNik,
         useSavedIdentity: usingSaved,
         numberOfVisitors: visitorsCount,
         guestNames: payloadGuestNames
