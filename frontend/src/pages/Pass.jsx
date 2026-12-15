@@ -22,9 +22,11 @@ import {
   Sparkles,
   Smartphone,
   Users,
-  ShieldAlert
+  ShieldAlert,
+  Download
 } from 'lucide-react';
 import { endpoints, errMsg, fmtTime } from '../lib/api.js';
+import { downloadCheckOutPassPng, saveOrShareCheckOutPass } from '../lib/checkoutPassImage.js';
 import { useTheme } from '../lib/theme.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { useDialog } from '../lib/dialog.jsx';
@@ -54,6 +56,7 @@ export default function Pass() {
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [showQrCard, setShowQrCard] = useState(false);
   const initialLoadedRef = useRef(false);
+  const autoDownloadedRef = useRef(false);
 
   const load = (silent = false) => {
     if (!silent) setLoading(true);
@@ -102,11 +105,24 @@ export default function Pass() {
 
   useEffect(() => {
     initialLoadedRef.current = false;
+    autoDownloadedRef.current = false;
     load();
-    const id = setInterval(() => load(true), 8000);
+    const id = setInterval(() => load(true), 3500);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  useEffect(() => {
+    if (data?.status === 'CHECKED_IN' && data?.checkOutQrDataUrl && !autoDownloadedRef.current) {
+      autoDownloadedRef.current = true;
+      downloadCheckOutPassPng({
+        qrDataUrl: data.checkOutQrDataUrl,
+        visitNumber: data.visitNumber,
+        visitorName: data.visitorName,
+        badgeNumber: data.badgeNumber
+      });
+    }
+  }, [data?.status, data?.checkOutQrDataUrl, data?.visitNumber, data?.visitorName, data?.badgeNumber]);
 
   const handleBadgeChange = (idx, value) => {
     setBadgesList((prev) => {
@@ -227,6 +243,9 @@ export default function Pass() {
         checkInAt: res.checkInAt || new Date().toISOString(),
         badgeNumber: res.badgeNumber || badgeSummary,
         guestNames: payloadGuests,
+        checkOutToken: res.checkOutToken || prev.checkOutToken,
+        checkOutUrl: res.checkOutUrl || prev.checkOutUrl,
+        checkOutQrDataUrl: res.checkOutQrDataUrl || prev.checkOutQrDataUrl,
         identityPhoto: securityPhoto || prev.identityPhoto,
         identityNumber: securityIdentityNumber || prev.identityNumber
       }));
@@ -761,6 +780,40 @@ export default function Pass() {
                     </div>
                   </div>
                 </div>
+
+                {/* Barcode Check-Out Langsung di Layar (agar bisa langsung di-screenshot/simpan oleh tamu) */}
+                {data.checkOutQrDataUrl && (
+                  <div className="p-4 rounded-2xl bg-white dark:bg-neutral-900 border-2 border-emerald-300 dark:border-emerald-800 text-center space-y-3 shadow-xs">
+                    <div className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                      Barcode Check-Out Tamu
+                    </div>
+                    <div className="inline-block p-3 bg-white rounded-2xl border border-slate-200 shadow-xs">
+                      <img
+                        src={data.checkOutQrDataUrl}
+                        alt="QR Check-Out Tamu"
+                        className="w-48 h-48 mx-auto"
+                      />
+                    </div>
+                    <p className="text-[11.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Simpan atau screenshot barcode ini untuk ditunjukkan ke petugas Security saat keluar pabrik.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        saveOrShareCheckOutPass({
+                          qrDataUrl: data.checkOutQrDataUrl,
+                          visitNumber: data.visitNumber,
+                          visitorName: data.visitorName,
+                          badgeNumber: data.badgeNumber
+                        })
+                      }
+                      className="btn-primary w-full py-2.5 rounded-xl text-xs font-bold"
+                    >
+                      <Download size={15} />
+                      Simpan QR Check-Out ke HP / Galeri
+                    </button>
+                  </div>
+                )}
 
                 {/* Petunjuk Security & Tamu untuk Keluar Pabrik */}
                 <div className="p-3.5 rounded-2xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 space-y-2 text-xs text-blue-950 dark:text-blue-100">

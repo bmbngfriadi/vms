@@ -13,9 +13,11 @@ import {
   RotateCcw,
   Users,
   ShieldAlert,
-  HardHat
+  HardHat,
+  Download
 } from 'lucide-react';
 import { endpoints, errMsg, fmtDateTime, fmtTime } from '../lib/api.js';
+import { downloadCheckOutPassPng } from '../lib/checkoutPassImage.js';
 import StatusBadge, { TYPE_LABEL } from '../components/StatusBadge.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { useDialog } from '../lib/dialog.jsx';
@@ -249,9 +251,13 @@ export default function Scan() {
           `Jumlah: ${data.numberOfVisitors || totalVisitors} orang`,
           badgeSummary ? `No. Badge: ${badgeSummary}` : null,
           `PIC dinotifikasi: ${data.picNotified}`,
-          'Barcode check-out telah dikirim ke WhatsApp tamu.'
+          'Barcode check-out juga telah dikirim ke WhatsApp/Email tamu (jika tersedia).'
         ].filter(Boolean),
-        passUrl: data.guestPassUrl
+        passUrl: data.guestPassUrl,
+        checkOutQrDataUrl: data.checkOutQrDataUrl,
+        visitNumber: data.visitNumber,
+        visitorName: data.visitorName,
+        badgeNumber: badgeSummary
       });
       setResult(null);
       setCode('');
@@ -433,6 +439,37 @@ export default function Scan() {
                   <li key={i}>• {l}</li>
                 ))}
               </ul>
+              {success.checkOutQrDataUrl && (
+                <div className="mt-4 p-4 rounded-xl bg-white dark:bg-neutral-900 border border-emerald-200 dark:border-emerald-800/70 text-center space-y-2.5">
+                  <div className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    QR Check-Out Tamu (Tunjukkan / Screenshot)
+                  </div>
+                  <div className="inline-block p-2.5 bg-white rounded-xl border border-slate-200">
+                    <img
+                      src={success.checkOutQrDataUrl}
+                      alt="QR Check-Out Tamu"
+                      className="w-44 h-44 mx-auto"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Tamu dapat langsung memfoto atau menyimpan barcode ini untuk keluar pabrik.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadCheckOutPassPng({
+                        qrDataUrl: success.checkOutQrDataUrl,
+                        visitNumber: success.visitNumber,
+                        visitorName: success.visitorName,
+                        badgeNumber: success.badgeNumber
+                      })
+                    }
+                    className="btn-primary text-xs py-2 px-4 rounded-xl"
+                  >
+                    <Download size={14} /> Simpan QR Check-Out
+                  </button>
+                </div>
+              )}
               <button onClick={reset} className="btn-ghost mt-4 text-xs">
                 <RotateCcw size={14} /> Scan berikutnya
               </button>

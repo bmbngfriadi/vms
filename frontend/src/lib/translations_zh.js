@@ -423,6 +423,11 @@ export const EXACT_ID_TO_ZH = {
     '证件照（身份证/驾照）已在系统中安全保存并完成核验。',
   'riwayat kunjungan terakhir': '最近一次访问记录',
   'keperluan terakhir:': '上次来访事由：',
+  'check-in berhasil · ini barcode check-out anda': '入厂核验成功 · 这是您的出厂二维码',
+  'simpan qr check-out ke hp / galeri': '保存出厂二维码到手机 / 相册',
+  'barcode check-out tamu': '访客出厂二维码',
+  'qr check-out tamu (tunjukkan / screenshot)': '访客出厂二维码（出示 / 截图保存）',
+  'simpan qr check-out': '保存出厂二维码',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': '可用作邮箱之外的备用登录账号。',

@@ -427,6 +427,11 @@ export const EXACT_ID_TO_EN = {
     'ID photo (KTP/SIM) is securely stored and verified in the system.',
   'riwayat kunjungan terakhir': 'Last Visit History',
   'keperluan terakhir:': 'Last Purpose:',
+  'check-in berhasil · ini barcode check-out anda': 'Check-In Successful · Here Is Your Check-Out Barcode',
+  'simpan qr check-out ke hp / galeri': 'Save Check-Out QR to Phone / Gallery',
+  'barcode check-out tamu': 'Guest Check-Out Barcode',
+  'qr check-out tamu (tunjukkan / screenshot)': 'Guest Check-Out QR (Show / Screenshot)',
+  'simpan qr check-out': 'Save Check-Out QR',
 
   // === Profile ===
   'dapat digunakan sebagai alternatif login.': 'Can be used as an alternative login identifier.',

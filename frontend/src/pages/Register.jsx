@@ -20,9 +20,11 @@ import {
   Users,
   ShieldAlert,
   HardHat,
-  History
+  History,
+  Download
 } from 'lucide-react';
 import { endpoints, errMsg, fmtDate } from '../lib/api.js';
+import { downloadCheckOutPassPng, saveOrShareCheckOutPass } from '../lib/checkoutPassImage.js';
 import IdentityPhotoCapture from '../components/IdentityPhotoCapture.jsx';
 import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
 import { useTheme } from '../lib/theme.jsx';
@@ -71,6 +73,40 @@ export default function Register() {
   const [lookupLoading, setLookupLoading] = useState(false);
   const [previewPhotoModal, setPreviewPhotoModal] = useState(false);
   const lastLookupRef = useRef('');
+  const [checkOutPass, setCheckOutPass] = useState(null);
+  const autoDownloadedRef = useRef(false);
+
+  // Polling status pass tamu setelah registrasi: begitu Security klik Validasi Check-In,
+  // langsung tampilkan Barcode Check-Out di layar tamu dan simpan otomatis ke HP.
+  useEffect(() => {
+    if (!result?.passToken || checkOutPass) return;
+    let active = true;
+    const poll = () => {
+      endpoints
+        .publicPass(result.passToken)
+        .then((d) => {
+          if (!active) return;
+          if (d?.status === 'CHECKED_IN' && d?.checkOutQrDataUrl) {
+            setCheckOutPass(d);
+            if (!autoDownloadedRef.current) {
+              autoDownloadedRef.current = true;
+              downloadCheckOutPassPng({
+                qrDataUrl: d.checkOutQrDataUrl,
+                visitNumber: d.visitNumber,
+                visitorName: d.visitorName,
+                badgeNumber: d.badgeNumber
+              });
+            }
+          }
+        })
+        .catch(() => {});
+    };
+    const id = setInterval(poll, 3000);
+    return () => {
+      active = false;
+      clearInterval(id);
+    };
+  }, [result?.passToken, checkOutPass]);
 
   useEffect(() => {
     endpoints
@@ -391,15 +427,43 @@ export default function Register() {
             </div>
 
             <h1 className="mt-4 text-lg sm:text-xl font-bold text-slate-900 dark:text-white">
-              {t('register.success_title', 'Pendaftaran Berhasil')}
+              {checkOutPass
+                ? 'Check-In Berhasil · Ini Barcode Check-Out Anda'
+                : t('register.success_title', 'Pendaftaran Berhasil')}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-              {t('register.success_subtitle', 'Tunjukkan barcode berikut kepada petugas Security di pos gerbang.')}
+              {checkOutPass
+                ? 'Simpan atau screenshot barcode Check-Out di bawah ini untuk ditunjukkan kepada petugas Security saat keluar pabrik.'
+                : t('register.success_subtitle', 'Tunjukkan barcode berikut kepada petugas Security di pos gerbang.')}
             </p>
 
             <div className="mt-5 inline-block p-3.5 bg-white rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
-              <img src={result.qrDataUrl} alt="Barcode kunjungan" className="w-52 h-52 sm:w-60 sm:h-60 mx-auto" />
+              <img
+                src={checkOutPass ? checkOutPass.checkOutQrDataUrl : result.qrDataUrl}
+                alt={checkOutPass ? 'Barcode Check-Out' : 'Barcode kunjungan'}
+                className="w-52 h-52 sm:w-60 sm:h-60 mx-auto"
+              />
             </div>
+
+            {checkOutPass && (
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={() =>
+                    saveOrShareCheckOutPass({
+                      qrDataUrl: checkOutPass.checkOutQrDataUrl,
+                      visitNumber: checkOutPass.visitNumber || result.visitNumber,
+                      visitorName: checkOutPass.visitorName || form.fullName,
+                      badgeNumber: checkOutPass.badgeNumber
+                    })
+                  }
+                  className="btn-primary w-full py-3 rounded-xl text-xs sm:text-sm font-bold shadow-sm"
+                >
+                  <Download size={16} />
+                  Simpan QR Check-Out ke HP / Galeri
+                </button>
+              </div>
+            )}
 
             <div className="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700">
               <div className="text-slate-500 dark:text-slate-400 text-[10px] sm:text-xs font-bold uppercase tracking-wider">

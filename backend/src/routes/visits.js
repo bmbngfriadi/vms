@@ -1264,6 +1264,19 @@ publicRouter.get('/pass/:token', optionalAuthenticate, async (req, res) => {
       ? rawGuests
       : rawGuests.map(({ identityNumber: _id, ...rest }) => rest);
 
+    let checkOutData = {};
+    if (visit.status === 'CHECKED_IN') {
+      const outTokenRow = activeToken(visit, 'CHECK_OUT');
+      if (outTokenRow) {
+        const outUrl = passUrl(outTokenRow.token, req);
+        checkOutData = {
+          checkOutToken: outTokenRow.token,
+          checkOutUrl: outUrl,
+          checkOutQrDataUrl: await qrDataUrl(outUrl)
+        };
+      }
+    }
+
     res.json({
       id: visit.id,
       token: req.params.token,
@@ -1300,6 +1313,7 @@ publicRouter.get('/pass/:token', optionalAuthenticate, async (req, res) => {
       inductionAt: visit.inductionAt || null,
       inductionByName: visit.inductionBy?.name || null,
       qrDataUrl: await qrDataUrl(passUrl(tokenRow.token, req)),
+      ...checkOutData,
       checkInAt: visit.checkInAt,
       checkOutAt: visit.checkOutAt
     });
@@ -1408,12 +1422,18 @@ publicRouter.post('/pass/:token/check-in', async (req, res) => {
 
     await notifyCheckIn(visit, req);
 
+    const outUrl = passUrl(checkOutToken, req);
+    const outQr = await qrDataUrl(outUrl);
+
     res.json({
       ok: true,
       status: 'CHECKED_IN',
       action: 'CHECKIN_SUCCESS',
       checkInAt: visit.checkInAt,
       badgeNumber: visit.badgeNumber,
+      checkOutToken,
+      checkOutUrl: outUrl,
+      checkOutQrDataUrl: outQr,
       message: 'Validasi Check-In Berhasil! Tamu resmi diizinkan memasuki kawasan pabrik.'
     });
   } catch (err) {
@@ -1815,9 +1835,15 @@ router.post('/:id/check-in', authenticate, allow(['ADMIN', 'SECURITY']), async (
 
     await notifyCheckIn(visit, req);
 
+    const outUrl = passUrl(checkOutToken, req);
+    const outQr = await qrDataUrl(outUrl);
+
     res.json({
       ...formatVisit(visit, req.user),
-      guestPassUrl: passUrl(checkOutToken, req),
+      guestPassUrl: outUrl,
+      checkOutToken,
+      checkOutUrl: outUrl,
+      checkOutQrDataUrl: outQr,
       picNotified: pic.name
     });
   } catch (err) {
