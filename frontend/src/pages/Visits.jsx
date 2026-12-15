@@ -495,11 +495,17 @@ export default function Visits() {
 }
 
 function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, onDelete, onViewPhoto }) {
-  const { can } = useAuth();
+  const { user, can } = useAuth();
   const { t } = useI18n();
   const { prompt, alert: customAlert } = useDialog();
   const [busy, setBusy] = useState(false);
-  const canCancel = can('visit.cancel') && ['WAITING_VALIDATION', 'APPROVED'].includes(visit.status);
+  const isWaitingOwner = visit.status === 'WAITING_VALIDATION' ? visit.picUserId === user?.id : true;
+  const isPicAllowed = user?.role === 'PIC' ? visit.picUserId === user?.id : true;
+  const canCancel =
+    can('visit.cancel') &&
+    ['WAITING_VALIDATION', 'APPROVED'].includes(visit.status) &&
+    isWaitingOwner &&
+    isPicAllowed;
 
   const cancel = async () => {
     const reason = await prompt({

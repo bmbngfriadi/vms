@@ -1736,7 +1736,13 @@ router.post('/:id/cancel', authenticate, requireFeature('visit.cancel', 'Anda ti
     const { reason } = req.body || {};
     const existing = await prisma.visit.findUnique({ where: { id: req.params.id } });
     if (!existing) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
-    if (req.user.role === 'PIC' && existing.picUserId !== req.user.id) {
+    if (existing.status === 'WAITING_VALIDATION') {
+      if (existing.picUserId !== req.user.id) {
+        return res.status(403).json({
+          error: 'Kunjungan berstatus Menunggu Validasi hanya dapat dibatalkan oleh PIC/user yang dituju.'
+        });
+      }
+    } else if (req.user.role === 'PIC' && existing.picUserId !== req.user.id) {
       return res.status(403).json({ error: 'Anda hanya dapat membatalkan janji kunjungan Anda sendiri' });
     }
     if (!['WAITING_VALIDATION', 'APPROVED'].includes(existing.status)) {
