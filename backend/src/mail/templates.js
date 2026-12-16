@@ -65,74 +65,180 @@ function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = 
   const tableRows = rows
     .filter((r) => r && r.label)
     .map(
-      (r) => `
+      (r, idx) => `
       <tr>
-        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#64748b;font-size:13px;width:38%;vertical-align:top;">${esc(r.label)}</td>
-        <td style="padding:8px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-size:13px;font-weight:600;vertical-align:top;">${r.rawHtml ? r.value : esc(r.value)}</td>
+        <td width="38%" valign="top" bgcolor="${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}" style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#64748b;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;line-height:1.45;width:38%;vertical-align:top;">${esc(r.label)}</td>
+        <td width="62%" valign="top" bgcolor="${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}" style="padding:10px 14px;border-bottom:1px solid #e2e8f0;color:#0f172a;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;font-weight:600;line-height:1.45;vertical-align:top;">${r.rawHtml ? r.value : esc(r.value)}</td>
       </tr>`
     )
     .join('');
 
   const qrBlock = qrCid
-    ? `<div style="margin:20px 0;text-align:center;padding:18px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;">
-        <img src="cid:${qrCid}" alt="QR Code Kunjungan" width="210" height="210" style="display:block;margin:0 auto;border:6px solid #ffffff;border-radius:8px;box-shadow:0 2px 8px rgba(15,23,42,0.08);" />
-        <p style="margin:10px 0 0;font-size:12px;color:#475569;">Tunjukkan QR Code ini kepada petugas Security di Pos 1.</p>
-      </div>`
+    ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;margin-bottom:20px;border-collapse:collapse;">
+        <tr>
+          <td align="center" bgcolor="#f8fafc" style="padding:20px 16px;background-color:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;">
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+              <tr>
+                <td align="center" bgcolor="#ffffff" style="padding:10px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:8px;">
+                  <img src="cid:${qrCid}" alt="QR Code Kunjungan" width="200" height="200" style="display:block;border:0;outline:none;text-decoration:none;width:200px;height:200px;" />
+                </td>
+              </tr>
+            </table>
+            <p style="margin:12px 0 0;font-family:'Segoe UI',Arial,sans-serif;font-size:12px;line-height:1.4;color:#475569;text-align:center;">
+              Tunjukkan QR Code ini kepada petugas Security di Pos Gerbang.
+            </p>
+          </td>
+        </tr>
+      </table>`
     : '';
 
+  const ctaText = esc(ctaLabel || 'Buka Aplikasi VMS');
   const ctaBlock = ctaUrl
-    ? `<div style="margin:20px 0;text-align:center;">
-        <a href="${esc(ctaUrl)}" style="display:inline-block;background:${badgeColor};color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:11px 22px;border-radius:8px;">${esc(ctaLabel || 'Buka Aplikasi VMS')}</a>
-      </div>`
+    ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:20px;margin-bottom:20px;border-collapse:collapse;">
+        <tr>
+          <td align="center">
+            <!--[if mso]>
+            <v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${esc(ctaUrl)}" style="height:42px;v-text-anchor:middle;width:230px;" arcsize="18%" stroke="f" fillcolor="${badgeColor}">
+              <w:anchorlock/>
+              <center style="color:#ffffff;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;font-weight:bold;">${ctaText}</center>
+            </v:roundrect>
+            <![endif]-->
+            <!--[if !mso]><!-->
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+              <tr>
+                <td align="center" bgcolor="${badgeColor}" style="background-color:${badgeColor};border-radius:8px;">
+                  <a href="${esc(ctaUrl)}" target="_blank" style="display:inline-block;padding:12px 24px;font-family:'Segoe UI',Arial,sans-serif;font-size:13px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">
+                    ${ctaText}
+                  </a>
+                </td>
+              </tr>
+            </table>
+            <!--<![endif]-->
+          </td>
+        </tr>
+      </table>`
+    : '';
+
+  const noteBlock = noteHtml
+    ? `
+      <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:18px;border-collapse:collapse;">
+        <tr>
+          <td bgcolor="#f8fafc" style="padding:14px 16px;background-color:#f8fafc;border-left:4px solid ${badgeColor};border-top:1px solid #e2e8f0;border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;font-family:'Segoe UI',Arial,sans-serif;font-size:12.5px;line-height:1.6;color:#334155;">
+            ${noteHtml}
+          </td>
+        </tr>
+      </table>`
     : '';
 
   return `<!DOCTYPE html>
-<html lang="id">
+<html lang="id" xmlns="http://www.w3.org/1999/xhtml" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>${esc(title)}</title>
+  <!--[if gte mso 9]>
+  <xml>
+    <o:OfficeDocumentSettings>
+      <o:AllowPNG/>
+      <o:PixelsPerInch>96</o:PixelsPerInch>
+    </o:OfficeDocumentSettings>
+  </xml>
+  <![endif]-->
+  <style type="text/css">
+    body, table, td, a { -webkit-text-size-adjust:100%; -ms-text-size-adjust:100%; }
+    table, td { mso-table-lspace:0pt; mso-table-rspace:0pt; }
+    img { -ms-interpolation-mode:bicubic; border:0; height:auto; line-height:100%; outline:none; text-decoration:none; }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f1f5f9;padding:24px 12px;">
+<body style="margin:0;padding:0;background-color:#eef2f7;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#eef2f7" style="background-color:#eef2f7;border-collapse:collapse;">
     <tr>
-      <td align="center">
-        <table role="presentation" width="600" cellspacing="0" cellpadding="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;border:1px solid #e2e8f0;box-shadow:0 2px 10px rgba(15,23,42,0.05);">
+      <td align="center" style="padding:24px 12px;">
+        <!--[if mso]>
+        <table role="presentation" width="600" cellspacing="0" cellpadding="0" border="0" align="center" style="width:600px;">
+        <tr><td>
+        <![endif]-->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" bgcolor="#ffffff" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;border-collapse:collapse;">
+          <!-- Top Brand Accent Strip -->
           <tr>
-            <td style="background:#0f172a;padding:20px 24px;">
-              <div style="font-size:14px;font-weight:700;color:#ffffff;letter-spacing:0.3px;">Semen Merah Putih</div>
-              <div style="font-size:12px;color:#94a3b8;margin-top:2px;">Plant Batam — Visitor Management System (VMS)</div>
+            <td height="5" bgcolor="#b91c1c" style="background-color:#b91c1c;font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <!-- Header -->
+          <tr>
+            <td bgcolor="#0f172a" style="background-color:#0f172a;padding:20px 24px;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td align="left" valign="middle">
+                    <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:16px;font-weight:700;color:#ffffff;letter-spacing:0.3px;line-height:1.3;">
+                      Semen Merah Putih
+                    </div>
+                    <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:12px;color:#cbd5e1;margin-top:3px;line-height:1.3;">
+                      Plant Batam &mdash; Visitor Management System (VMS)
+                    </div>
+                  </td>
+                  <td align="right" valign="middle">
+                    <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+                      <tr>
+                        <td bgcolor="#1e293b" style="background-color:#1e293b;border:1px solid #334155;padding:4px 10px;border-radius:6px;font-family:'Segoe UI',Arial,sans-serif;font-size:10px;font-weight:700;color:#f8fafc;letter-spacing:0.6px;text-transform:uppercase;">
+                          VMS NOTIFIKASI
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
             </td>
           </tr>
+
+          <!-- Body -->
           <tr>
             <td style="padding:24px;">
-              <div style="display:inline-block;background:${badgeColor};color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.5px;padding:4px 10px;border-radius:999px;text-transform:uppercase;">${esc(badgeText)}</div>
-              <h1 style="margin:12px 0 8px;font-size:19px;line-height:1.3;color:#0f172a;">${esc(title)}</h1>
-              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">${intro}</p>
+              <!-- Status Badge (Outlook-safe table pill) -->
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;">
+                <tr>
+                  <td bgcolor="${badgeColor}" style="background-color:${badgeColor};padding:5px 12px;border-radius:4px;font-family:'Segoe UI',Arial,sans-serif;font-size:11px;font-weight:700;color:#ffffff;letter-spacing:0.6px;text-transform:uppercase;">
+                    ${esc(badgeText)}
+                  </td>
+                </tr>
+              </table>
+
+              <h1 style="margin:14px 0 8px;font-family:'Segoe UI',Arial,sans-serif;font-size:20px;font-weight:700;line-height:1.3;color:#0f172a;">
+                ${esc(title)}
+              </h1>
+              <p style="margin:0 0 18px;font-family:'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.6;color:#334155;">
+                ${intro}
+              </p>
 
               ${
                 rows.length > 0
-                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">${tableRows}</table>`
+                  ? `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-collapse:collapse;border:1px solid #cbd5e1;">${tableRows}</table>`
                   : ''
               }
 
               ${qrBlock}
               ${ctaBlock}
-
-              ${
-                noteHtml
-                  ? `<div style="margin-top:18px;padding:12px 14px;background:#f8fafc;border-left:3px solid ${badgeColor};border-radius:4px;font-size:12.5px;line-height:1.6;color:#475569;">${noteHtml}</div>`
-                  : ''
-              }
+              ${noteBlock}
             </td>
           </tr>
+
+          <!-- Footer -->
           <tr>
-            <td style="background:#f8fafc;padding:14px 24px;border-top:1px solid #e2e8f0;text-align:center;">
-              <div style="font-size:11.5px;color:#64748b;">Pesan Otomatis · <b>VMS System</b> — Semen Merah Putih, Plant Batam</div>
-              <div style="font-size:11px;color:#94a3b8;margin-top:3px;">Mohon tidak membalas langsung email ini.</div>
+            <td bgcolor="#f8fafc" style="background-color:#f8fafc;padding:16px 24px;border-top:1px solid #e2e8f0;text-align:center;">
+              <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:11.5px;color:#475569;line-height:1.5;">
+                Pesan Otomatis &bull; <b>VMS System</b> &mdash; Semen Merah Putih, Plant Batam
+              </div>
+              <div style="font-family:'Segoe UI',Arial,sans-serif;font-size:11px;color:#94a3b8;margin-top:3px;line-height:1.4;">
+                Mohon tidak membalas langsung email ini.
+              </div>
             </td>
           </tr>
         </table>
+        <!--[if mso]>
+        </td></tr></table>
+        <![endif]-->
       </td>
     </tr>
   </table>
