@@ -910,9 +910,14 @@ export default function Register() {
                               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <Building2 size={16} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
-                            <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Building2 size={16} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
+                              <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
+                            </div>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 shrink-0">
+                              {t('register.badge_office_barcode_she', 'Induction via Barcode SHE')}
+                            </span>
                           </div>
                         </div>
 
