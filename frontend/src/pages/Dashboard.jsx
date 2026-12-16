@@ -39,15 +39,15 @@ export default function Dashboard() {
       .catch((e) => setError(errMsg(e, 'Gagal memuat dashboard')));
   }, []);
 
-  // Selalu tampilkan 7 hari terakhir, termasuk hari tanpa kunjungan
+  // Selalu tampilkan 7 hari terakhir (zona waktu WIB / Asia/Jakarta), termasuk hari tanpa kunjungan
+  const wibFormatter = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' });
+  const todayWib = data?.todayDate || wibFormatter.format(new Date());
   const series = (() => {
     const map = Object.fromEntries((data?.trend || []).map((t) => [t.day, t.count]));
     return Array.from({ length: 7 }, (_, i) => {
-      const d = new Date();
-      d.setDate(d.getDate() - (6 - i));
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
+      const d = new Date(`${todayWib}T12:00:00+07:00`);
+      d.setUTCDate(d.getUTCDate() - (6 - i));
+      const key = wibFormatter.format(d);
       return { day: key, date: d, count: map[key] || 0 };
     });
   })();
@@ -119,30 +119,35 @@ export default function Dashboard() {
           label={t('dashboard.waiting_validation', 'Menunggu Validasi')}
           value={data.waiting}
           tone="amber"
+          to={can('page.visits') ? '/visits?status=WAITING_VALIDATION' : undefined}
         />
         <Stat
           icon={Users}
           label={t('dashboard.inside_plant', 'Di Dalam Pabrik')}
           value={data.onsite}
           tone="emerald"
+          to={can('page.visits') ? '/visits?status=CHECKED_IN' : undefined}
         />
         <Stat
           icon={LogOut}
           label={t('dashboard.completed_today', 'Selesai Hari Ini')}
           value={data.checkedOutToday}
           tone="slate"
+          to={can('page.visits') ? `/visits?status=CHECKED_OUT&date=${todayWib}` : undefined}
         />
         <Stat
           icon={CalendarDays}
           label={t('dashboard.today_visitors', 'Total Hari Ini')}
           value={data.todayTotal}
           tone="red"
+          to={can('page.visits') ? `/visits?date=${todayWib}` : undefined}
         />
         <Stat
           icon={UserCheck}
           label={t('dashboard.overall_visitors', 'Total Keseluruhan')}
           value={data.overallTotal ?? 0}
           tone="blue"
+          to={can('page.visits') ? '/visits?status=ALL' : undefined}
         />
       </div>
 
@@ -326,7 +331,7 @@ export default function Dashboard() {
   );
 }
 
-function Stat({ icon: Icon, label, value, tone }) {
+function Stat({ icon: Icon, label, value, tone, to }) {
   const tones = {
     amber: 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400 border border-amber-200/70 dark:border-amber-900/50',
     emerald: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/70 dark:border-emerald-900/50',
@@ -334,15 +339,37 @@ function Stat({ icon: Icon, label, value, tone }) {
     red: 'bg-brand-50 text-brand-600 dark:bg-brand-950/60 dark:text-brand-300 border border-brand-200/70 dark:border-brand-900/50',
     blue: 'bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400 border border-blue-200/70 dark:border-blue-900/50'
   };
-  return (
-    <div className="card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+  const content = (
+    <>
       <div className="flex items-center justify-between gap-2">
         <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${tones[tone]}`}>
           <Icon size={17} />
         </div>
+        {to && (
+          <span className="text-[11px] font-semibold text-slate-400 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors">
+            →
+          </span>
+        )}
       </div>
       <div className="mt-3 text-2xl font-bold text-slate-900 dark:text-white tabular-nums tracking-tight">{value}</div>
       <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">{label}</div>
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link
+        to={to}
+        className="card p-4 group cursor-pointer hover:border-brand-300 dark:hover:border-brand-700 hover:shadow-sm active:scale-[0.99] transition-all block"
+      >
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <div className="card p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
+      {content}
     </div>
   );
 }

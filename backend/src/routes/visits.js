@@ -11,7 +11,7 @@ import * as msg from '../wa/messages.js';
 import { normalizeEmail } from '../mail/client.js';
 import { notifyEmail } from '../mail/notify.js';
 import * as mailTpl from '../mail/templates.js';
-import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
+import { wibDayRange, wibTodayRange, wibTodayStr, buildVisitSearchOR } from '../lib/visitSearch.js';
 import {
   findValidInduction,
   findAllValidInductionsForVisitor,
@@ -2305,8 +2305,8 @@ router.delete(
 
 router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fitur Dashboard tidak aktif untuk akun Anda'), async (req, res) => {
   try {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const { start: startOfDay, end: endOfDay } = wibTodayRange();
+    const todayDate = wibTodayStr();
 
     const [waitingAggr, onsiteAggr, checkedOutAggr, todayAggr, overallAggr, byDepartment, recent, trend] = await Promise.all([
       prisma.visit.aggregate({
@@ -2318,11 +2318,11 @@ router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fit
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.aggregate({
-        where: { status: 'CHECKED_OUT', checkOutAt: { gte: startOfDay } },
+        where: { status: 'CHECKED_OUT', checkOutAt: { gte: startOfDay, lte: endOfDay } },
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.aggregate({
-        where: { createdAt: { gte: startOfDay } },
+        where: { createdAt: { gte: startOfDay, lte: endOfDay } },
         _sum: { numberOfVisitors: true }
       }),
       prisma.visit.aggregate({
@@ -2331,7 +2331,7 @@ router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fit
       prisma.visit.groupBy({
         by: ['departmentId'],
         _sum: { numberOfVisitors: true },
-        where: { createdAt: { gte: startOfDay } }
+        where: { createdAt: { gte: startOfDay, lte: endOfDay } }
       }),
       prisma.visit.findMany({
         include: VISIT_INCLUDE,
@@ -2342,7 +2342,7 @@ router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fit
         SELECT to_char((created_at AT TIME ZONE 'Asia/Jakarta')::date, 'YYYY-MM-DD') AS day,
                COALESCE(SUM(number_of_visitors), 0)::int AS count
         FROM visits
-        WHERE created_at >= NOW() - INTERVAL '6 days'
+        WHERE (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ((NOW() AT TIME ZONE 'Asia/Jakarta')::date - INTERVAL '6 days')
         GROUP BY 1 ORDER BY 1 ASC
       `
     ]);
@@ -2362,6 +2362,7 @@ router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fit
       checkedOutToday,
       todayTotal,
       overallTotal,
+      todayDate,
       byDepartment: byDepartment
         .map((d) => ({ name: deptMap[d.departmentId] || '-', count: d._sum?.numberOfVisitors || 0 }))
         .sort((a, b) => b.count - a.count),

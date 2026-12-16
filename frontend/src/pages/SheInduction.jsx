@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   HardHat,
   Building2,
@@ -32,7 +32,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { useDialog } from '../lib/dialog.jsx';
 
-function StatCard({ icon: Icon, label, value, tone = 'brand', subtext }) {
+function StatCard({ icon: Icon, label, value, tone = 'brand', subtext, onClick, active = false, title }) {
   const tones = {
     brand: 'text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 border-brand-200/80 dark:border-brand-900/60',
     amber: 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 border-amber-200/80 dark:border-amber-900/60',
@@ -41,8 +41,19 @@ function StatCard({ icon: Icon, label, value, tone = 'brand', subtext }) {
     slate: 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 border-slate-200/80 dark:border-slate-800'
   };
 
+  const Tag = onClick ? 'button' : 'div';
+
   return (
-    <div className="card p-3 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 border transition-shadow hover:shadow-xs min-w-0">
+    <Tag
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      title={title}
+      className={`card p-3 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 border text-left w-full min-w-0 transition-all ${
+        onClick
+          ? 'cursor-pointer hover:shadow-md hover:border-brand-300 dark:hover:border-brand-700 active:scale-[0.99]'
+          : 'hover:shadow-xs'
+      } ${active ? 'ring-2 ring-brand-500/70 border-brand-400 dark:border-brand-600' : ''}`}
+    >
       <div className="min-w-0 flex-1">
         <div className="text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 break-words">
           {label}
@@ -59,7 +70,7 @@ function StatCard({ icon: Icon, label, value, tone = 'brand', subtext }) {
       <div className={`p-2 sm:p-3 rounded-xl sm:rounded-2xl border shrink-0 ${tones[tone]}`}>
         <Icon className="w-4 h-4 sm:w-[22px] sm:h-[22px]" strokeWidth={2.2} />
       </div>
-    </div>
+    </Tag>
   );
 }
 
@@ -649,6 +660,8 @@ export default function SheInduction() {
   const { can } = useAuth();
   const { t } = useI18n();
   const { alert: customAlert } = useDialog();
+  const navigate = useNavigate();
+  const tableRef = useRef(null);
   const [searchParams] = useSearchParams();
 
   const querySearch = searchParams.get('search') || searchParams.get('visit') || searchParams.get('v') || '';
@@ -846,7 +859,7 @@ export default function SheInduction() {
         </div>
       </div>
 
-      {/* Kartu Statistik Lengkap */}
+      {/* Kartu Statistik Lengkap (Klik untuk filter / navigasi) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-4">
         <StatCard
           icon={Users}
@@ -854,6 +867,12 @@ export default function SheInduction() {
           value={`${stats.totalWorkVisitors || 0} ${t('common.visitors', 'Tamu')}`}
           tone="brand"
           subtext={`${stats.totalWorkSessions || 0} ${t('common.sessions', 'sesi kedatangan')}`}
+          active={tab === 'all'}
+          onClick={() => {
+            setTab('all');
+            tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          title="Lihat semua riwayat tamu pekerjaan"
         />
         <StatCard
           icon={CheckCircle2}
@@ -861,6 +880,12 @@ export default function SheInduction() {
           value={`${stats.totalInductedVisitors || 0} ${t('common.visitors', 'Tamu')}`}
           tone="emerald"
           subtext={`${stats.totalInductedSessions || 0} ${t('common.sessions_done', 'sesi selesai')}`}
+          active={tab === 'inducted'}
+          onClick={() => {
+            setTab('inducted');
+            tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          title="Lihat daftar tamu yang sudah di-induction"
         />
         <StatCard
           icon={ShieldAlert}
@@ -868,6 +893,12 @@ export default function SheInduction() {
           value={`${stats.totalPendingVisitors || 0} ${t('common.visitors', 'Tamu')}`}
           tone="amber"
           subtext={`${stats.totalPendingSessions || 0} ${t('common.sessions_pending', 'sesi belum induction')}`}
+          active={tab === 'pending'}
+          onClick={() => {
+            setTab('pending');
+            tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          title="Lihat daftar tamu yang butuh induction"
         />
         <StatCard
           icon={HardHat}
@@ -875,6 +906,12 @@ export default function SheInduction() {
           value={`${stats.activeInPlant || 0} ${t('common.visitors', 'Tamu')}`}
           tone="blue"
           subtext={t('she.headcount_active', 'Headcount di lapangan')}
+          active={tab === 'active'}
+          onClick={() => {
+            setTab('active');
+            tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          title="Lihat tamu pekerjaan yang sedang di dalam pabrik"
         />
         <StatCard
           icon={Clock}
@@ -882,6 +919,12 @@ export default function SheInduction() {
           value={`${stats.waitingCheckIn || 0} ${t('common.visitors', 'Tamu')}`}
           tone="slate"
           subtext={t('she.waiting_desc', 'Terjadwal / belum check-in')}
+          active={tab === 'waiting'}
+          onClick={() => {
+            setTab('waiting');
+            tableRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+          title="Lihat tamu pekerjaan yang menunggu masuk"
         />
         <StatCard
           icon={Building2}
@@ -889,11 +932,13 @@ export default function SheInduction() {
           value={`${stats.officeVisitorsToday || 0} ${t('common.visitors', 'Tamu')}`}
           tone="slate"
           subtext={t('she.office_desc', 'Tanpa pekerjaan fisik')}
+          onClick={can('page.visits') ? () => navigate(`/visits?date=${todayISO()}`) : undefined}
+          title={can('page.visits') ? 'Buka daftar kunjungan hari ini' : undefined}
         />
       </div>
 
       {/* Filter Toolbar */}
-      <div className="card p-3 sm:p-4 space-y-3">
+      <div ref={tableRef} className="card p-3 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Tab Filter */}
           <div className="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 w-full sm:w-auto overflow-x-auto">

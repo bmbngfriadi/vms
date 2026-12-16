@@ -33,8 +33,9 @@ export default function Visits() {
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
   const [page, setPage] = useState(1);
-  const [status, setStatus] = useState('ALL');
-  const [date, setDate] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [status, setStatus] = useState(() => searchParams.get('status') || 'ALL');
+  const [date, setDate] = useState(() => searchParams.get('date') || '');
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -43,9 +44,18 @@ export default function Visits() {
   const [editing, setEditing] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [showQrModal, setShowQrModal] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
+    const paramStatus = searchParams.get('status');
+    const paramDate = searchParams.get('date');
+    if (paramStatus !== null) {
+      setStatus(paramStatus || 'ALL');
+      setPage(1);
+    }
+    if (paramDate !== null) {
+      setDate(paramDate || '');
+      setPage(1);
+    }
     if (searchParams.get('create') === '1' && canCreate) {
       setShowCreate(true);
       const next = new URLSearchParams(searchParams);

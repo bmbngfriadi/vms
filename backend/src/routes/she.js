@@ -2,7 +2,7 @@ import express from 'express';
 import prisma from '../db.js';
 import { authenticate, requireFeature } from '../middleware/auth.js';
 import { normalizeGuestNames } from './visits.js';
-import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
+import { wibDayRange, wibTodayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 import {
   getInductionValiditySetting,
   calculateValidUntil,
@@ -88,8 +88,7 @@ function formatSheVisit(v, viewer = null, defaultSetting = null) {
 // ============================================================
 router.get('/stats', authenticate, requireFeature('page.she_induction', 'Akses ditolak'), async (req, res) => {
   try {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const { start: startOfDay, end: endOfDay } = wibTodayRange();
 
     const [activeAggr, todayAggr, waitingAggr, checkedOutAggr, officeAggr, totalWorkAggr, inductedAggr, pendingAggr] = await Promise.all([
       // Tamu pekerjaan yang saat ini berada di pabrik (Live Headcount Pabrik)
@@ -104,7 +103,8 @@ router.get('/stats', authenticate, requireFeature('page.she_induction', 'Akses d
       prisma.visit.aggregate({
         where: {
           requiresInduction: true,
-          createdAt: { gte: startOfDay }
+          status: { notIn: ['REJECTED', 'CANCELLED'] },
+          createdAt: { gte: startOfDay, lte: endOfDay }
         },
         _sum: { numberOfVisitors: true }
       }),
@@ -121,7 +121,7 @@ router.get('/stats', authenticate, requireFeature('page.she_induction', 'Akses d
         where: {
           requiresInduction: true,
           status: 'CHECKED_OUT',
-          checkOutAt: { gte: startOfDay }
+          checkOutAt: { gte: startOfDay, lte: endOfDay }
         },
         _sum: { numberOfVisitors: true }
       }),
@@ -129,15 +129,16 @@ router.get('/stats', authenticate, requireFeature('page.she_induction', 'Akses d
       prisma.visit.aggregate({
         where: {
           requiresInduction: false,
-          createdAt: { gte: startOfDay }
+          status: { notIn: ['REJECTED', 'CANCELLED'] },
+          createdAt: { gte: startOfDay, lte: endOfDay }
         },
         _sum: { numberOfVisitors: true }
       }),
-      // Total keseluruhan tamu yang datang dan melakukan pekerjaan (All-time pernah masuk / aktif)
+      // Total keseluruhan tamu pekerjaan valid (inducted + pending)
       prisma.visit.aggregate({
         where: {
           requiresInduction: true,
-          status: { in: ['CHECKED_IN', 'CHECKED_OUT'] }
+          status: { notIn: ['REJECTED', 'CANCELLED'] }
         },
         _sum: { numberOfVisitors: true },
         _count: { id: true }
@@ -146,6 +147,7 @@ router.get('/stats', authenticate, requireFeature('page.she_induction', 'Akses d
       prisma.visit.aggregate({
         where: {
           requiresInduction: true,
+          status: { notIn: ['REJECTED', 'CANCELLED'] },
           inductionStatus: 'COMPLETED'
         },
         _sum: { numberOfVisitors: true },
@@ -155,6 +157,7 @@ router.get('/stats', authenticate, requireFeature('page.she_induction', 'Akses d
       prisma.visit.aggregate({
         where: {
           requiresInduction: true,
+          status: { notIn: ['REJECTED', 'CANCELLED'] },
           inductionStatus: { not: 'COMPLETED' }
         },
         _sum: { numberOfVisitors: true },
@@ -191,17 +194,19 @@ router.get('/visits', authenticate, requireFeature('page.she_induction', 'Akses 
       requiresInduction: true
     };
 
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const { start: startOfDay, end: endOfDay } = wibTodayRange();
 
     if (tab === 'active') {
       where.status = 'CHECKED_IN';
     } else if (tab === 'pending') {
+      where.status = { notIn: ['REJECTED', 'CANCELLED'] };
       where.inductionStatus = { not: 'COMPLETED' };
     } else if (tab === 'inducted') {
+      where.status = { notIn: ['REJECTED', 'CANCELLED'] };
       where.inductionStatus = 'COMPLETED';
     } else if (tab === 'today') {
-      where.createdAt = { gte: startOfDay };
+      where.status = { notIn: ['REJECTED', 'CANCELLED'] };
+      where.createdAt = { gte: startOfDay, lte: endOfDay };
     } else if (tab === 'waiting') {
       where.status = { in: ['WAITING_VALIDATION', 'APPROVED'] };
     }

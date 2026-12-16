@@ -4,6 +4,14 @@ import prisma from '../db.js';
  * Parse a YYYY-MM-DD date string into a start/end Date range in Asia/Jakarta (+07:00).
  * Falls back to local Date parsing if the format differs.
  */
+export function wibTodayStr() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+}
+
+export function wibTodayRange() {
+  return wibDayRange(wibTodayStr());
+}
+
 export function wibDayRange(dateStr) {
   const m = String(dateStr || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (m) {
