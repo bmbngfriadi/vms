@@ -493,29 +493,11 @@ export default function Register() {
 
             {(form.destinationArea === 'PLANT_WORK' || result.requiresInduction || result.destinationArea === 'PLANT_WORK') && (
               result?.visit?.inductionStatus === 'COMPLETED' ? (
-                <div className="mt-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 p-3.5 text-left">
-                  <div className="flex items-start gap-2.5">
-                    <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <div className="text-xs font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-200">
-                        {t('register.induction_already_title', 'Tamu Sudah di Induction')}
-                      </div>
-                      <p className="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
-                        {t(
-                          'register.induction_already_pass_desc',
-                          'Safety Induction K3 Anda masih aktif dan berlaku. Tim SHE tidak perlu mendapatkan notifikasi induction ulang.'
-                        )}
-                        {result?.visit?.inductionValidUntil && (
-                          <> ({t('register.valid_until', 'Berlaku s/d')}: <b>{fmtDate(result.visit.inductionValidUntil)}</b>)</>
-                        )}
-                      </p>
-                      {form.workDescription && (
-                        <p className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/50">
-                          {t('register.work_plan_label', 'Rencana Pekerjaan')}: {form.workDescription}
-                        </p>
-                      )}
-                    </div>
-                  </div>
+                <div className="mt-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 p-3 flex items-center justify-center gap-2">
+                  <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-800 dark:text-emerald-200">
+                    INDUCTED
+                  </span>
                 </div>
               ) : (
                 <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-3.5 text-left">
@@ -981,14 +963,7 @@ export default function Register() {
                                 <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
                                   {t(
                                     'register.induction_already_form_desc',
-                                    'Data tamu (Nama, WhatsApp, NIK, dan Rincian Pekerjaan) sesuai dengan riwayat Safety Induction sebelumnya'
-                                  )}{' '}
-                                  (<b>{matchedInduction.visitNumber}</b>),{' '}
-                                  {t('register.valid_until', 'berlaku s/d')}{' '}
-                                  <b>{fmtDate(matchedInduction.inductionValidUntil)}</b>.{' '}
-                                  {t(
-                                    'register.induction_no_notif_desc',
-                                    'Tim SHE tidak akan menerima notifikasi butuh induction lagi.'
+                                    'Data tamu (Nama, WhatsApp, NIK, dan Rincian Pekerjaan) sesuai dengan riwayat Safety Induction sebelumnya.'
                                   )}
                                 </p>
                               </div>
