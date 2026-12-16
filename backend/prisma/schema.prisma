@@ -142,6 +142,7 @@ model Visit {
   requiresInduction Boolean    @default(false) @map("requires_induction")
   inductionStatus  String      @default("NOT_REQUIRED") @map("induction_status")
   inductionAt      DateTime?   @map("induction_at")
+  inductionValidUntil DateTime? @map("induction_valid_until")
   inductionById    String?     @map("induction_by_id")
   inductionBy      User?       @relation("VisitInduction", fields: [inductionById], references: [id], onDelete: SetNull)
   inductionNotes   String?     @map("induction_notes")

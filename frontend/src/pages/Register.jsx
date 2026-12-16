@@ -123,6 +123,8 @@ export default function Register() {
     const cleanPhone = (form.phone || '').replace(/\D/g, '');
     const trimmedEmail = (form.email || '').trim().toLowerCase();
     const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    const rawNik = (form.identityNumber || '').trim();
+    const manualNik = rawNik && !rawNik.includes('*') && rawNik.length >= 6 ? rawNik.toUpperCase() : '';
 
     if (trimmedName.length < 3 || (cleanPhone.length < 8 && !hasValidEmail)) {
       if (returningVisitor) {
@@ -133,7 +135,7 @@ export default function Register() {
       return;
     }
 
-    const lookupKey = `${trimmedName}|${cleanPhone}|${hasValidEmail ? trimmedEmail : ''}`;
+    const lookupKey = `${trimmedName}|${cleanPhone}|${hasValidEmail ? trimmedEmail : ''}|${manualNik}`;
     if (lastLookupRef.current === lookupKey) return;
 
     const timer = setTimeout(async () => {
@@ -142,13 +144,14 @@ export default function Register() {
         const res = await endpoints.publicLookupVisitor({
           fullName: form.fullName,
           phone: cleanPhone.length >= 8 ? form.phone : undefined,
-          email: hasValidEmail ? trimmedEmail : undefined
+          email: hasValidEmail ? trimmedEmail : undefined,
+          identityNumber: manualNik || undefined
         });
 
         if (res?.found && res?.visitor) {
           const v = res.visitor;
           const lv = v.lastVisit || null;
-          lastLookupRef.current = `${(v.fullName || '').trim().toLowerCase()}|${(v.phone || '').replace(/\D/g, '')}|${(v.email || '').trim().toLowerCase()}`;
+          lastLookupRef.current = `${(v.fullName || '').trim().toLowerCase()}|${(v.phone || '').replace(/\D/g, '')}|${(v.email || '').trim().toLowerCase()}|${manualNik}`;
           setReturningVisitor(v);
           setUseExistingPhoto(Boolean(v.hasSavedIdentity));
 
@@ -201,7 +204,7 @@ export default function Register() {
     }, 450);
 
     return () => clearTimeout(timer);
-  }, [form.fullName, form.phone, form.email]);
+  }, [form.fullName, form.phone, form.email, form.identityNumber]);
 
   const set = (k) => (e) => {
     let val = e.target.value;
@@ -489,27 +492,54 @@ export default function Register() {
             </div>
 
             {(form.destinationArea === 'PLANT_WORK' || result.requiresInduction || result.destinationArea === 'PLANT_WORK') && (
-              <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-3.5 text-left">
-                <div className="flex items-start gap-2.5">
-                  <ShieldAlert size={18} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <div className="text-xs font-extrabold uppercase tracking-wide text-red-800 dark:text-red-200">
-                      {t('register.induction_required_title', 'Wajib Safety Induction K3 (Tim SHE)')}
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-red-700 dark:text-red-300 leading-relaxed">
-                      {t(
-                        'register.induction_required_desc',
-                        'Karena Anda akan melakukan pekerjaan di area pabrik/lapangan, Anda WAJIB melaksanakan Safety Induction K3 oleh Tim SHE terlebih dahulu. Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.'
-                      )}
-                    </p>
-                    {form.workDescription && (
-                      <p className="text-[11px] font-semibold text-red-900 dark:text-red-200 pt-1 border-t border-red-200/70 dark:border-red-800/50">
-                        {t('register.work_plan_label', 'Rencana Pekerjaan')}: {form.workDescription}
+              result?.visit?.inductionStatus === 'COMPLETED' ? (
+                <div className="mt-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 p-3.5 text-left">
+                  <div className="flex items-start gap-2.5">
+                    <CheckCircle2 size={18} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="text-xs font-extrabold uppercase tracking-wide text-emerald-800 dark:text-emerald-200">
+                        {t('register.induction_already_title', 'Tamu Sudah di Induction')}
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                        {t(
+                          'register.induction_already_pass_desc',
+                          'Safety Induction K3 Anda masih aktif dan berlaku. Tim SHE tidak perlu mendapatkan notifikasi induction ulang.'
+                        )}
+                        {result?.visit?.inductionValidUntil && (
+                          <> ({t('register.valid_until', 'Berlaku s/d')}: <b>{fmtDate(result.visit.inductionValidUntil)}</b>)</>
+                        )}
                       </p>
-                    )}
+                      {form.workDescription && (
+                        <p className="text-[11px] font-semibold text-emerald-900 dark:text-emerald-200 pt-1 border-t border-emerald-200/70 dark:border-emerald-800/50">
+                          {t('register.work_plan_label', 'Rencana Pekerjaan')}: {form.workDescription}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 p-3.5 text-left">
+                  <div className="flex items-start gap-2.5">
+                    <ShieldAlert size={18} className="text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                    <div className="space-y-1">
+                      <div className="text-xs font-extrabold uppercase tracking-wide text-red-800 dark:text-red-200">
+                        {t('register.induction_required_title', 'Wajib Safety Induction K3 (Tim SHE)')}
+                      </div>
+                      <p className="text-[11px] sm:text-xs text-red-700 dark:text-red-300 leading-relaxed">
+                        {t(
+                          'register.induction_required_desc',
+                          'Karena Anda akan melakukan pekerjaan di area pabrik/lapangan, Anda WAJIB melaksanakan Safety Induction K3 oleh Tim SHE terlebih dahulu. Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.'
+                        )}
+                      </p>
+                      {form.workDescription && (
+                        <p className="text-[11px] font-semibold text-red-900 dark:text-red-200 pt-1 border-t border-red-200/70 dark:border-red-800/50">
+                          {t('register.work_plan_label', 'Rencana Pekerjaan')}: {form.workDescription}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )
             )}
           </div>
         </div>
@@ -870,62 +900,105 @@ export default function Register() {
                 </div>
 
                 {/* Tujuan Area & Klasifikasi K3 */}
-                <div className="sm:col-span-2 space-y-2 pt-1">
-                  <label className="label mb-1">Area / Tujuan Aktivitas di Kawasan Pabrik *</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    {/* Opsi Kantor */}
-                    <div
-                      onClick={() => setForm((c) => ({ ...c, destinationArea: 'OFFICE' }))}
-                      className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
-                        form.destinationArea === 'OFFICE'
-                          ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Building2 size={16} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
-                      </div>
-                    </div>
+                {(() => {
+                  const normWork = (form.workDescription || '').trim().replace(/\s+/g, ' ').toLowerCase();
+                  const matchedInduction =
+                    form.destinationArea === 'PLANT_WORK' &&
+                    returningVisitor?.validInductions?.length > 0 &&
+                    normWork
+                      ? returningVisitor.validInductions.find((vi) => vi.normalizedWorkDescription === normWork)
+                      : null;
 
-                    {/* Opsi Pabrik / Lapangan */}
-                    <div
-                      onClick={() => setForm((c) => ({ ...c, destinationArea: 'PLANT_WORK' }))}
-                      className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
-                        form.destinationArea === 'PLANT_WORK'
-                          ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-500'
-                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <HardHat size={16} className={form.destinationArea === 'PLANT_WORK' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'} />
-                          <span className="text-xs font-bold text-slate-900 dark:text-white">Area Pabrik / Lapangan</span>
+                  return (
+                    <div className="sm:col-span-2 space-y-2 pt-1">
+                      <label className="label mb-1">Area / Tujuan Aktivitas di Kawasan Pabrik *</label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {/* Opsi Kantor */}
+                        <div
+                          onClick={() => setForm((c) => ({ ...c, destinationArea: 'OFFICE' }))}
+                          className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
+                            form.destinationArea === 'OFFICE'
+                              ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <Building2 size={16} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
+                            <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
+                          </div>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
-                          Wajib Induction K3
-                        </span>
-                      </div>
-                    </div>
-                  </div>
 
-                  {/* Input detail pekerjaan lapangan jika memilih Area Pabrik */}
-                  {form.destinationArea === 'PLANT_WORK' && (
-                    <div className="mt-3 p-3.5 rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-2">
-                      <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                        <ShieldAlert size={15} />
-                        <span>Rincian Pekerjaan di Area Pabrik / Lapangan *</span>
+                        {/* Opsi Pabrik / Lapangan */}
+                        <div
+                          onClick={() => setForm((c) => ({ ...c, destinationArea: 'PLANT_WORK' }))}
+                          className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
+                            form.destinationArea === 'PLANT_WORK'
+                              ? matchedInduction
+                                ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-1 ring-emerald-500'
+                                : 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-500'
+                              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <HardHat size={16} className={form.destinationArea === 'PLANT_WORK' ? (matchedInduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'text-slate-400'} />
+                              <span className="text-xs font-bold text-slate-900 dark:text-white">Area Pabrik / Lapangan</span>
+                            </div>
+                            {matchedInduction ? (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
+                                {t('register.badge_already_inducted', 'Sudah di Induction')}
+                              </span>
+                            ) : (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
+                                Wajib Induction K3
+                              </span>
+                            )}
+                          </div>
+                        </div>
                       </div>
-                      <textarea
-                        className="input min-h-[64px] text-xs py-2 px-3 rounded-lg bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-900/60"
-                        placeholder=""
-                        value={form.workDescription}
-                        onChange={set('workDescription')}
-                        required
-                      />
+
+                      {/* Input detail pekerjaan lapangan jika memilih Area Pabrik */}
+                      {form.destinationArea === 'PLANT_WORK' && (
+                        <div className="mt-3 p-3.5 rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-2">
+                          <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                            <ShieldAlert size={15} />
+                            <span>Rincian Pekerjaan di Area Pabrik / Lapangan *</span>
+                          </div>
+                          <textarea
+                            className="input min-h-[64px] text-xs py-2 px-3 rounded-lg bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-900/60"
+                            placeholder=""
+                            value={form.workDescription}
+                            onChange={set('workDescription')}
+                            required
+                          />
+                          {matchedInduction && (
+                            <div className="mt-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 flex items-start gap-2.5">
+                              <CheckCircle2 size={17} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                              <div className="text-xs space-y-0.5">
+                                <div className="font-bold text-emerald-800 dark:text-emerald-200">
+                                  {t('register.induction_already_title', 'Tamu Sudah di Induction')}
+                                </div>
+                                <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                                  {t(
+                                    'register.induction_already_form_desc',
+                                    'Data tamu (Nama, WhatsApp, NIK, dan Rincian Pekerjaan) sesuai dengan riwayat Safety Induction sebelumnya'
+                                  )}{' '}
+                                  (<b>{matchedInduction.visitNumber}</b>),{' '}
+                                  {t('register.valid_until', 'berlaku s/d')}{' '}
+                                  <b>{fmtDate(matchedInduction.inductionValidUntil)}</b>.{' '}
+                                  {t(
+                                    'register.induction_no_notif_desc',
+                                    'Tim SHE tidak akan menerima notifikasi butuh induction lagi.'
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  );
+                })()}
 
                 {/* Gerbang POS Masuk */}
                 <div className="sm:col-span-2 space-y-2 pt-1">

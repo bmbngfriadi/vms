@@ -12,6 +12,11 @@ import { normalizeEmail } from '../mail/client.js';
 import { notifyEmail } from '../mail/notify.js';
 import * as mailTpl from '../mail/templates.js';
 import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
+import {
+  findValidInduction,
+  findAllValidInductionsForVisitor,
+  normalizeIdentityNumber
+} from '../lib/induction.js';
 
 const router = express.Router();
 export const publicRouter = express.Router();
@@ -315,6 +320,7 @@ function formatVisit(visit, viewer) {
         ? visit.inductionStatus
         : (visit.requiresInduction ? 'PENDING' : 'NOT_REQUIRED'),
     inductionAt: visit.inductionAt || null,
+    inductionValidUntil: visit.inductionValidUntil || null,
     inductionBy: visit.inductionBy ? { id: visit.inductionBy.id, name: visit.inductionBy.name } : null,
     inductionNotes: visit.inductionNotes || null,
     createdAt: visit.createdAt
@@ -462,7 +468,8 @@ async function notifyCheckIn(visit, req) {
   });
 
   // Notifikasi K3 khusus Tim SHE jika tamu memasuki area pabrik / melakukan pekerjaan lapangan
-  if (visit.requiresInduction) {
+  // dan BELUM berstatus Sudah di Induction (inductionStatus !== 'COMPLETED')
+  if (visit.requiresInduction && visit.inductionStatus !== 'COMPLETED') {
     try {
       const sheUsers = await prisma.user.findMany({
         where: {
@@ -784,7 +791,7 @@ const lookupLimiter = rateLimit({
 
 publicRouter.post('/lookup-visitor', lookupLimiter, async (req, res) => {
   try {
-    const { fullName, phone, email } = req.body || {};
+    const { fullName, phone, email, identityNumber } = req.body || {};
     const cleanInputName = String(fullName || '').trim().toLowerCase();
     if (cleanInputName.length < 2) {
       return res.json({ found: false });
@@ -853,6 +860,18 @@ publicRouter.post('/lookup-visitor', lookupLimiter, async (req, res) => {
         ).map((g) => ({ name: g.name, isLeader: g.isLeader }))
       : [];
 
+    const rawNikInput = identityNumber && !String(identityNumber).includes('*')
+      ? normalizeIdentityNumber(identityNumber)
+      : '';
+    const nikMatches = !rawNikInput || normalizeIdentityNumber(matched.identityNumber) === rawNikInput;
+    const validInductions = nikMatches && matched.identityNumber
+      ? await findAllValidInductionsForVisitor({
+          fullName: matched.fullName,
+          phone: matched.phone,
+          identityNumber: matched.identityNumber
+        })
+      : [];
+
     return res.json({
       found: true,
       visitor: {
@@ -862,6 +881,7 @@ publicRouter.post('/lookup-visitor', lookupLimiter, async (req, res) => {
         company: matched.company || '',
         hasSavedIdentity: Boolean(storedPhoto),
         identityHint: maskIdentity(matched.identityNumber),
+        validInductions,
         lastVisit: latest
           ? {
               visitNumber: latest.visitNumber,
@@ -1115,6 +1135,15 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
     const token = newToken();
 
     const isPlantWork = destinationArea === 'PLANT_WORK';
+    const cleanWorkDesc = isPlantWork && workDescription ? String(workDescription).trim() : null;
+    const matchedInduction = isPlantWork
+      ? await findValidInduction({
+          fullName: visitor.fullName,
+          phone: visitor.phone,
+          identityNumber: visitor.identityNumber,
+          workDescription: cleanWorkDesc
+        })
+      : null;
 
     const visit = await prisma.visit.create({
       data: {
@@ -1133,9 +1162,15 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         identityPhoto: finalPhoto,
         destinationArea: isPlantWork ? 'PLANT_WORK' : 'OFFICE',
         entryGate: resolveEntryGate(entryGate, entryGateOther),
-        workDescription: isPlantWork && workDescription ? String(workDescription).trim() : null,
+        workDescription: cleanWorkDesc,
         requiresInduction: isPlantWork,
-        inductionStatus: isPlantWork ? 'WAITING_INDUCTION' : 'NOT_REQUIRED',
+        inductionStatus: isPlantWork ? (matchedInduction ? 'COMPLETED' : 'WAITING_INDUCTION') : 'NOT_REQUIRED',
+        inductionAt: isPlantWork && matchedInduction ? matchedInduction.visit.inductionAt : null,
+        inductionValidUntil: isPlantWork && matchedInduction ? matchedInduction.validUntil : null,
+        inductionById: isPlantWork && matchedInduction ? matchedInduction.visit.inductionById : null,
+        inductionNotes: isPlantWork && matchedInduction
+          ? `Otomatis valid dari kunjungan ${matchedInduction.visit.visitNumber}`
+          : null,
         tokens: { create: { token, type: 'CHECK_IN' } }
       },
       include: VISIT_INCLUDE
@@ -1158,6 +1193,8 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         passUrl: url,
         guestNames: visit.guestNames,
         requiresInduction: !!visit.requiresInduction,
+        inductionStatus: visit.inductionStatus,
+        inductionValidUntil: visit.inductionValidUntil,
         workDescription: visit.workDescription
       }),
       imageBuffer: walkInQrBuf
@@ -1174,6 +1211,8 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
         guestNames: visit.guestNames,
         qrBuffer: walkInQrBuf,
         requiresInduction: !!visit.requiresInduction,
+        inductionStatus: visit.inductionStatus,
+        inductionValidUntil: visit.inductionValidUntil,
         workDescription: visit.workDescription
       });
       notifyEmail({
@@ -1311,6 +1350,7 @@ publicRouter.get('/pass/:token', optionalAuthenticate, async (req, res) => {
           ? visit.inductionStatus
           : (visit.requiresInduction ? 'PENDING' : 'NOT_REQUIRED'),
       inductionAt: visit.inductionAt || null,
+      inductionValidUntil: visit.inductionValidUntil || null,
       inductionByName: visit.inductionBy?.name || null,
       qrDataUrl: await qrDataUrl(passUrl(tokenRow.token, req)),
       ...checkOutData,
@@ -1626,6 +1666,15 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
     const when = new Date(scheduledDate);
 
     const isPlantWork = destinationArea === 'PLANT_WORK';
+    const cleanWorkDesc = isPlantWork && workDescription ? String(workDescription).trim() : null;
+    const matchedInduction = isPlantWork
+      ? await findValidInduction({
+          fullName: visitor.fullName,
+          phone: visitor.phone,
+          identityNumber: visitor.identityNumber,
+          workDescription: cleanWorkDesc
+        })
+      : null;
 
     const visit = await prisma.visit.create({
       data: {
@@ -1644,9 +1693,15 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         vehiclePlate: vehiclePlate ? String(vehiclePlate).trim().toUpperCase() : null,
         destinationArea: isPlantWork ? 'PLANT_WORK' : 'OFFICE',
         entryGate: resolveEntryGate(entryGate, entryGateOther),
-        workDescription: isPlantWork && workDescription ? String(workDescription).trim() : null,
+        workDescription: cleanWorkDesc,
         requiresInduction: isPlantWork,
-        inductionStatus: isPlantWork ? 'WAITING_INDUCTION' : 'NOT_REQUIRED',
+        inductionStatus: isPlantWork ? (matchedInduction ? 'COMPLETED' : 'WAITING_INDUCTION') : 'NOT_REQUIRED',
+        inductionAt: isPlantWork && matchedInduction ? matchedInduction.visit.inductionAt : null,
+        inductionValidUntil: isPlantWork && matchedInduction ? matchedInduction.validUntil : null,
+        inductionById: isPlantWork && matchedInduction ? matchedInduction.visit.inductionById : null,
+        inductionNotes: isPlantWork && matchedInduction
+          ? `Otomatis valid dari kunjungan ${matchedInduction.visit.visitNumber}`
+          : null,
         tokens: { create: { token, type: 'CHECK_IN' } }
       },
       include: VISIT_INCLUDE
@@ -1670,6 +1725,8 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         passUrl: url,
         guestNames: visit.guestNames,
         requiresInduction: !!visit.requiresInduction,
+        inductionStatus: visit.inductionStatus,
+        inductionValidUntil: visit.inductionValidUntil,
         workDescription: visit.workDescription
       }),
       imageBuffer: preRegQrBuf
@@ -1689,6 +1746,8 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
         guestNames: visit.guestNames,
         qrBuffer: preRegQrBuf,
         requiresInduction: !!visit.requiresInduction,
+        inductionStatus: visit.inductionStatus,
+        inductionValidUntil: visit.inductionValidUntil,
         workDescription: visit.workDescription
       });
       notifyEmail({

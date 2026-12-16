@@ -59,9 +59,13 @@ export function formatBadgeList(guestNames, fallbackBadge = '') {
 /**
  * 1. Tamu walk-in: barcode awal (check-in) untuk ditunjukkan ke security.
  */
-export function guestWalkInPass({ name, company, visitNumber, department, purpose, guestNames, requiresInduction, workDescription }) {
+export function guestWalkInPass({ name, company, visitNumber, department, purpose, guestNames, requiresInduction, inductionStatus, inductionValidUntil, workDescription }) {
   const guestField = formatGuestFieldWA(guestNames, name);
-  const inductionNotice = requiresInduction
+  const alreadyInducted = requiresInduction && inductionStatus === 'COMPLETED';
+  const validStr = inductionValidUntil ? ` (berlaku s/d ${fmtDate(inductionValidUntil)})` : '';
+  const inductionNotice = alreadyInducted
+    ? `\n\n✅ *STATUS K3 — SUDAH DI-INDUCTION:*\nSafety Induction K3 Anda untuk pekerjaan ini${workDescription ? ` (${workDescription})` : ''} masih aktif/berlaku${validStr}. Anda tidak perlu mengikuti induction ulang.`
+    : requiresInduction
     ? `\n\n⛔ *PERINGATAN K3 — WAJIB SAFETY INDUCTION:*\nKarena kunjungan Anda mencakup *Pekerjaan Lapangan / Area Pabrik*${workDescription ? ` (${workDescription})` : ''}, Anda *WAJIB mengikuti Safety Induction oleh Tim SHE* terlebih dahulu.\n*Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.*`
     : '';
   return `🏭 *Semen Merah Putih*
@@ -93,9 +97,13 @@ ${FOOTER}`;
 /**
  * 2. Tamu pre-registered: barcode dikirim saat PIC membuat janji temu.
  */
-export function guestPreRegisteredPass({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, requiresInduction, workDescription }) {
+export function guestPreRegisteredPass({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, requiresInduction, inductionStatus, inductionValidUntil, workDescription }) {
   const guestField = formatGuestFieldWA(guestNames, name);
-  const inductionNotice = requiresInduction
+  const alreadyInducted = requiresInduction && inductionStatus === 'COMPLETED';
+  const validStr = inductionValidUntil ? ` (berlaku s/d ${fmtDate(inductionValidUntil)})` : '';
+  const inductionNotice = alreadyInducted
+    ? `\n\n✅ *STATUS K3 — SUDAH DI-INDUCTION:*\nSafety Induction K3 Anda untuk pekerjaan ini${workDescription ? ` (${workDescription})` : ''} masih aktif/berlaku${validStr}. Anda tidak perlu mengikuti induction ulang.`
+    : requiresInduction
     ? `\n\n⛔ *PERINGATAN K3 — WAJIB SAFETY INDUCTION:*\nKarena jadwal Anda mencakup *Pekerjaan Lapangan / Area Pabrik*${workDescription ? ` (${workDescription})` : ''}, Anda *WAJIB mengikuti Safety Induction oleh Tim SHE* terlebih dahulu setelah tiba di lokasi.\n*Selama belum di-induction oleh Tim SHE, Anda DILARANG untuk mulai bekerja.*`
     : '';
   return `🏭 *Semen Merah Putih*

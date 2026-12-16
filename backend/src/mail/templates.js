@@ -140,13 +140,19 @@ function renderLayout({ badgeText, badgeColor = '#b91c1c', title, intro, rows = 
 </html>`;
 }
 
-export function guestWalkInPassEmail({ name, company, visitNumber, department, purpose, guestNames, passUrl, qrBuffer, requiresInduction, workDescription }) {
+export function guestWalkInPassEmail({ name, company, visitNumber, department, purpose, guestNames, passUrl, qrBuffer, requiresInduction, inductionStatus, inductionValidUntil, workDescription }) {
   const subject = `[VMS] Pendaftaran Kunjungan Walk-In — ${visitNumber}`;
-  const inductionText = requiresInduction
+  const alreadyInducted = requiresInduction && inductionStatus === 'COMPLETED';
+  const validStr = inductionValidUntil ? ` (berlaku s/d ${fmtDate(inductionValidUntil)})` : '';
+  const inductionText = alreadyInducted
+    ? ` STATUS K3: Safety Induction Anda sudah aktif${validStr}.`
+    : requiresInduction
     ? ' PERHATIAN K3: Anda WAJIB mengikuti Safety Induction oleh Tim SHE terlebih dahulu. Selama belum di-induction, Anda DILARANG untuk mulai bekerja.'
     : '';
   const text = `Halo ${name}, pendaftaran kunjungan Anda (${visitNumber}) di Semen Merah Putih - Plant Batam telah berhasil. Departemen: ${department}. Keperluan: ${purpose || '-'}. Tunjukkan QR Code terlampir kepada petugas Security di POS 1.${inductionText}`;
-  const inductionNoteHtml = requiresInduction
+  const inductionNoteHtml = alreadyInducted
+    ? `<div style="margin-top:12px;padding:10px 12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;color:#065f46;"><b>✅ SUDAH DI-INDUCTION K3:</b><br/>Safety Induction Anda untuk pekerjaan ini${workDescription ? ` (${esc(workDescription)})` : ''} masih aktif/berlaku${esc(validStr)}.</div>`
+    : requiresInduction
     ? `<div style="margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;"><b>⛔ WAJIB SAFETY INDUCTION K3 (DILARANG MULAI BEKERJA):</b><br/>Kunjungan Anda mencakup <b>Pekerjaan Lapangan / Area Pabrik</b>${workDescription ? ` (${esc(workDescription)})` : ''}. Anda <b>WAJIB mengikuti Safety Induction oleh Tim SHE</b> terlebih dahulu. Selama belum di-induction, Anda <b>DILARANG</b> untuk memulai pekerjaan.</div>`
     : '';
   const html = renderLayout({
@@ -160,7 +166,11 @@ export function guestWalkInPassEmail({ name, company, visitNumber, department, p
       { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
       { label: 'Departemen', value: department },
       { label: 'Keperluan', value: purpose || '-' },
-      ...(requiresInduction ? [{ label: 'Status K3', value: 'Wajib Safety Induction Tim SHE (Dilarang Bekerja Sebelum Induction)' }] : [])
+      ...(alreadyInducted
+        ? [{ label: 'Status K3', value: `Sudah di Induction${validStr}` }]
+        : requiresInduction
+        ? [{ label: 'Status K3', value: 'Wajib Safety Induction Tim SHE (Dilarang Bekerja Sebelum Induction)' }]
+        : [])
     ],
     qrCid: qrBuffer ? 'qrcode' : null,
     ctaUrl: passUrl || null,
@@ -173,13 +183,19 @@ export function guestWalkInPassEmail({ name, company, visitNumber, department, p
   return { subject, text, html, attachments };
 }
 
-export function guestPreRegisteredPassEmail({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, passUrl, qrBuffer, requiresInduction, workDescription }) {
+export function guestPreRegisteredPassEmail({ name, company, visitNumber, department, picName, purpose, date, time, guestNames, passUrl, qrBuffer, requiresInduction, inductionStatus, inductionValidUntil, workDescription }) {
   const subject = `[VMS] Undangan Kunjungan Resmi — ${visitNumber}`;
-  const inductionText = requiresInduction
+  const alreadyInducted = requiresInduction && inductionStatus === 'COMPLETED';
+  const validStr = inductionValidUntil ? ` (berlaku s/d ${fmtDate(inductionValidUntil)})` : '';
+  const inductionText = alreadyInducted
+    ? ` STATUS K3: Safety Induction Anda sudah aktif${validStr}.`
+    : requiresInduction
     ? ' PERHATIAN K3: Anda WAJIB mengikuti Safety Induction oleh Tim SHE terlebih dahulu setelah tiba. Selama belum di-induction, Anda DILARANG untuk mulai bekerja.'
     : '';
   const text = `Halo ${name}, Anda dijadwalkan berkunjung ke Semen Merah Putih - Plant Batam pada ${fmtDate(date)} pukul ${time || '09:00'} WIB. No. Kunjungan: ${visitNumber}, Departemen: ${department}, PIC: ${picName || '-'}.${inductionText}`;
-  const inductionNoteHtml = requiresInduction
+  const inductionNoteHtml = alreadyInducted
+    ? `<div style="margin-top:12px;padding:10px 12px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;color:#065f46;"><b>✅ SUDAH DI-INDUCTION K3:</b><br/>Safety Induction Anda untuk pekerjaan ini${workDescription ? ` (${esc(workDescription)})` : ''} masih aktif/berlaku${esc(validStr)}.</div>`
+    : requiresInduction
     ? `<div style="margin-top:12px;padding:10px 12px;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;color:#991b1b;"><b>⛔ WAJIB SAFETY INDUCTION K3 (DILARANG MULAI BEKERJA):</b><br/>Jadwal kunjungan Anda mencakup <b>Pekerjaan Lapangan / Area Pabrik</b>${workDescription ? ` (${esc(workDescription)})` : ''}. Anda <b>WAJIB mengikuti Safety Induction oleh Tim SHE</b> terlebih dahulu. Selama belum di-induction, Anda <b>DILARANG</b> untuk memulai pekerjaan.</div>`
     : '';
   const html = renderLayout({
@@ -196,7 +212,11 @@ export function guestPreRegisteredPassEmail({ name, company, visitNumber, depart
       { label: 'PIC Dituju', value: picName || '-' },
       { label: 'Keperluan', value: purpose || '-' },
       { label: 'Instansi', value: company || 'Pribadi / Perorangan' },
-      ...(requiresInduction ? [{ label: 'Status K3', value: 'Wajib Safety Induction Tim SHE (Dilarang Bekerja Sebelum Induction)' }] : [])
+      ...(alreadyInducted
+        ? [{ label: 'Status K3', value: `Sudah di Induction${validStr}` }]
+        : requiresInduction
+        ? [{ label: 'Status K3', value: 'Wajib Safety Induction Tim SHE (Dilarang Bekerja Sebelum Induction)' }]
+        : [])
     ],
     qrCid: qrBuffer ? 'qrcode' : null,
     ctaUrl: passUrl || null,

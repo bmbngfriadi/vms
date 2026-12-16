@@ -3,6 +3,11 @@ import prisma from '../db.js';
 import { authenticate, requireFeature } from '../middleware/auth.js';
 import { normalizeGuestNames } from './visits.js';
 import { wibDayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
+import {
+  getInductionValiditySetting,
+  calculateValidUntil,
+  resolveEffectiveValidUntil
+} from '../lib/induction.js';
 import * as msg from '../wa/messages.js';
 import { notify } from '../wa/notify.js';
 import { notifyEmail } from '../mail/notify.js';
@@ -30,7 +35,7 @@ const VISIT_INCLUDE = {
   tokens: { orderBy: { createdAt: 'desc' } }
 };
 
-function formatSheVisit(v, viewer = null) {
+function formatSheVisit(v, viewer = null, defaultSetting = null) {
   const canSeePii = ['ADMIN', 'SECURITY'].includes(viewer?.role) || viewer?.department?.code === 'SHE';
   const normalizedGuests = normalizeGuestNames(
     v.guestNames,
@@ -39,6 +44,11 @@ function formatSheVisit(v, viewer = null) {
     v.numberOfVisitors,
     canSeePii ? (v.visitor?.identityNumber || '') : ''
   ).map((g) => (canSeePii ? g : { ...g, identityNumber: '' }));
+
+  const effectiveValidUntil = resolveEffectiveValidUntil(v, defaultSetting || undefined);
+  const isInductionValid = Boolean(
+    v.inductionStatus === 'COMPLETED' && effectiveValidUntil && effectiveValidUntil > new Date()
+  );
 
   return {
     id: v.id,
@@ -57,6 +67,8 @@ function formatSheVisit(v, viewer = null) {
     requiresInduction: !!v.requiresInduction,
     inductionStatus: v.inductionStatus || (v.requiresInduction ? 'PENDING' : 'NOT_REQUIRED'),
     inductionAt: v.inductionAt,
+    inductionValidUntil: effectiveValidUntil,
+    isInductionValid,
     inductionByName: v.inductionBy?.name || null,
     inductionNotes: v.inductionNotes || null,
     numberOfVisitors: v.numberOfVisitors || (normalizedGuests.length > 0 ? normalizedGuests.length : 1),
@@ -221,17 +233,20 @@ router.get('/visits', authenticate, requireFeature('page.she_induction', 'Akses 
       where.AND = andClauses;
     }
 
-    const rows = await prisma.visit.findMany({
-      where,
-      include: VISIT_INCLUDE,
-      orderBy: { createdAt: 'desc' },
-      take: 200
-    });
+    const [rows, defaultSetting] = await Promise.all([
+      prisma.visit.findMany({
+        where,
+        include: VISIT_INCLUDE,
+        orderBy: { createdAt: 'desc' },
+        take: 200
+      }),
+      getInductionValiditySetting()
+    ]);
 
     const totalPeople = rows.reduce((acc, r) => acc + (r.numberOfVisitors || 1), 0);
 
     res.json({
-      data: rows.map((r) => formatSheVisit(r, req.user)),
+      data: rows.map((r) => formatSheVisit(r, req.user, defaultSetting)),
       totalPeople,
       totalVisits: rows.length
     });
@@ -372,7 +387,7 @@ router.post(
   async (req, res) => {
     try {
       const { id } = req.params;
-      const { status = 'COMPLETED', notes } = req.body;
+      const { status = 'COMPLETED', notes, validUntil, validityValue, validityUnit } = req.body;
 
       const visit = await prisma.visit.findUnique({
         where: { id },
@@ -384,12 +399,32 @@ router.post(
       }
 
       const isCompleted = status === 'COMPLETED';
+      const defaultSetting = await getInductionValiditySetting();
+      const now = new Date();
+      let computedValidUntil = null;
+
+      if (isCompleted) {
+        if (validUntil) {
+          const parsed = /^\d{4}-\d{2}-\d{2}$/.test(String(validUntil).trim())
+            ? new Date(`${String(validUntil).trim()}T23:59:59+07:00`)
+            : new Date(validUntil);
+          if (Number.isNaN(parsed.getTime()) || parsed <= now) {
+            return res.status(400).json({ error: 'Tanggal masa berlaku induction harus lebih besar dari hari ini.' });
+          }
+          computedValidUntil = parsed;
+        } else if (validityValue && validityUnit) {
+          computedValidUntil = calculateValidUntil(now, Number(validityValue), validityUnit);
+        } else {
+          computedValidUntil = calculateValidUntil(now, defaultSetting.value, defaultSetting.unit);
+        }
+      }
 
       const updated = await prisma.visit.update({
         where: { id },
         data: {
           inductionStatus: isCompleted ? 'COMPLETED' : 'PENDING',
-          inductionAt: isCompleted ? new Date() : null,
+          inductionAt: isCompleted ? now : null,
+          inductionValidUntil: isCompleted ? computedValidUntil : null,
           inductionById: isCompleted ? req.user.id : null,
           inductionNotes: notes !== undefined ? notes : visit.inductionNotes
         },
@@ -401,7 +436,7 @@ router.post(
         message: isCompleted
           ? `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} berhasil ditandai SUDAH DI-INDUCTION.`
           : `Status Safety Induction untuk ${visit.visitor?.fullName || 'tamu'} dikembalikan ke BELUM INDUCTION.`,
-        visit: formatSheVisit(updated, req.user)
+        visit: formatSheVisit(updated, req.user, defaultSetting)
       });
     } catch (err) {
       console.error('[SHE Induction Toggle] error:', err.message);
@@ -411,13 +446,74 @@ router.post(
 );
 
 // ============================================================
+// 4B. CUSTOM MASA BERLAKU INDUCTION K3 (UNTUK YANG SUDAH INDUCTION)
+// ============================================================
+router.patch(
+  '/visits/:id/validity',
+  authenticate,
+  requireFeature('she.induction_action', 'Anda tidak memiliki akses untuk mengubah masa berlaku Safety Induction'),
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { validUntil, validityValue, validityUnit } = req.body || {};
+
+      const visit = await prisma.visit.findUnique({
+        where: { id },
+        include: { visitor: true }
+      });
+
+      if (!visit) {
+        return res.status(404).json({ error: 'Data kunjungan tidak ditemukan' });
+      }
+      if (visit.inductionStatus !== 'COMPLETED') {
+        return res.status(400).json({ error: 'Masa berlaku hanya dapat diubah untuk tamu yang berstatus Sudah di Induction.' });
+      }
+
+      const defaultSetting = await getInductionValiditySetting();
+      const baseDate = visit.inductionAt || new Date();
+      let computedValidUntil = null;
+
+      if (validUntil) {
+        const parsed = /^\d{4}-\d{2}-\d{2}$/.test(String(validUntil).trim())
+          ? new Date(`${String(validUntil).trim()}T23:59:59+07:00`)
+          : new Date(validUntil);
+        if (Number.isNaN(parsed.getTime())) {
+          return res.status(400).json({ error: 'Format tanggal masa berlaku tidak valid.' });
+        }
+        computedValidUntil = parsed;
+      } else if (validityValue && validityUnit) {
+        computedValidUntil = calculateValidUntil(baseDate, Number(validityValue), validityUnit);
+      } else {
+        return res.status(400).json({ error: 'Harap isi tanggal atau durasi masa berlaku.' });
+      }
+
+      const updated = await prisma.visit.update({
+        where: { id },
+        data: { inductionValidUntil: computedValidUntil },
+        include: VISIT_INCLUDE
+      });
+
+      res.json({
+        ok: true,
+        message: 'Masa berlaku Safety Induction berhasil diperbarui.',
+        visit: formatSheVisit(updated, req.user, defaultSetting)
+      });
+    } catch (err) {
+      console.error('[SHE Update Validity] error:', err.message);
+      res.status(500).json({ error: 'Gagal memperbarui masa berlaku induction K3' });
+    }
+  }
+);
+
+// ============================================================
 // 5. PENGATURAN NOMOR NOTIFIKASI SHE
 // ============================================================
 router.get('/settings', authenticate, requireFeature('page.she_induction', 'Akses ditolak'), async (req, res) => {
   try {
-    const [phoneSetting, emailSetting, sheUsers] = await Promise.all([
+    const [phoneSetting, emailSetting, validitySetting, sheUsers] = await Promise.all([
       prisma.setting.findUnique({ where: { key: 'she_notification_phone' } }),
       prisma.setting.findUnique({ where: { key: 'she_notification_email' } }),
+      getInductionValiditySetting(),
       prisma.user.findMany({
         where: {
           department: { code: 'SHE' },
@@ -430,6 +526,8 @@ router.get('/settings', authenticate, requireFeature('page.she_induction', 'Akse
     res.json({
       notificationPhone: phoneSetting?.value || '',
       notificationEmail: emailSetting?.value || '',
+      inductionValidityValue: validitySetting.value,
+      inductionValidityUnit: validitySetting.unit,
       sheOfficers: sheUsers
     });
   } catch (err) {
@@ -443,28 +541,62 @@ router.post('/settings', authenticate, requireFeature('page.she_induction', 'Aks
     if (req.user.role !== 'ADMIN' && req.user.department?.code !== 'SHE') {
       return res.status(403).json({ error: 'Hanya Admin atau Tim SHE yang dapat mengubah pengaturan notifikasi SHE' });
     }
-    const { notificationPhone, notificationEmail } = req.body || {};
+    const { notificationPhone, notificationEmail, inductionValidityValue, inductionValidityUnit } = req.body || {};
     const phoneVal = typeof notificationPhone === 'string' ? notificationPhone.trim() : '';
     const emailVal = typeof notificationEmail === 'string' ? notificationEmail.trim() : '';
 
-    await Promise.all([
+    const ops = [
       prisma.setting.upsert({
         where: { key: 'she_notification_phone' },
         update: { value: phoneVal },
         create: { key: 'she_notification_phone', value: phoneVal }
-      }),
-      ...(notificationEmail !== undefined
-        ? [
-            prisma.setting.upsert({
-              where: { key: 'she_notification_email' },
-              update: { value: emailVal },
-              create: { key: 'she_notification_email', value: emailVal }
-            })
-          ]
-        : [])
-    ]);
+      })
+    ];
 
-    res.json({ ok: true, notificationPhone: phoneVal, notificationEmail: emailVal });
+    if (notificationEmail !== undefined) {
+      ops.push(
+        prisma.setting.upsert({
+          where: { key: 'she_notification_email' },
+          update: { value: emailVal },
+          create: { key: 'she_notification_email', value: emailVal }
+        })
+      );
+    }
+
+    if (inductionValidityValue !== undefined) {
+      const parsedVal = Math.max(1, parseInt(inductionValidityValue, 10) || 2);
+      ops.push(
+        prisma.setting.upsert({
+          where: { key: 'she_induction_validity_value' },
+          update: { value: String(parsedVal) },
+          create: { key: 'she_induction_validity_value', value: String(parsedVal) }
+        })
+      );
+    }
+
+    if (inductionValidityUnit !== undefined) {
+      const unitUpper = ['DAYS', 'MONTHS', 'YEARS'].includes(String(inductionValidityUnit).toUpperCase())
+        ? String(inductionValidityUnit).toUpperCase()
+        : 'YEARS';
+      ops.push(
+        prisma.setting.upsert({
+          where: { key: 'she_induction_validity_unit' },
+          update: { value: unitUpper },
+          create: { key: 'she_induction_validity_unit', value: unitUpper }
+        })
+      );
+    }
+
+    await Promise.all(ops);
+    const updatedValidity = await getInductionValiditySetting();
+
+    res.json({
+      ok: true,
+      notificationPhone: phoneVal,
+      notificationEmail: emailVal,
+      inductionValidityValue: updatedValidity.value,
+      inductionValidityUnit: updatedValidity.unit
+    });
   } catch (err) {
     console.error('[SHE Save Settings] error:', err.message);
     res.status(500).json({ error: 'Gagal menyimpan pengaturan notifikasi SHE' });

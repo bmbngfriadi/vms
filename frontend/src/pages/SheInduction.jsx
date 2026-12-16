@@ -26,7 +26,7 @@ import {
   ShieldAlert,
   Info
 } from 'lucide-react';
-import { endpoints, errMsg, fmtDateTime, fmtTime, todayISO } from '../lib/api.js';
+import { endpoints, errMsg, fmtDate, fmtDateTime, fmtTime, todayISO } from '../lib/api.js';
 import StatusBadge from '../components/StatusBadge.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { useI18n } from '../lib/i18n.jsx';
@@ -63,10 +63,12 @@ function StatCard({ icon: Icon, label, value, tone = 'brand', subtext }) {
   );
 }
 
-// Modal Pengaturan Notifikasi SHE (WhatsApp & Email)
-function SheSettingsModal({ onClose }) {
+// Modal Pengaturan Notifikasi SHE (WhatsApp, Email & Masa Berlaku Induction)
+function SheSettingsModal({ onClose, onSaved }) {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [validityValue, setValidityValue] = useState(2);
+  const [validityUnit, setValidityUnit] = useState('YEARS');
   const [officers, setOfficers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -79,6 +81,8 @@ function SheSettingsModal({ onClose }) {
       .then((d) => {
         setPhone(d.notificationPhone || '');
         setEmail(d.notificationEmail || '');
+        setValidityValue(d.inductionValidityValue || 2);
+        setValidityUnit(d.inductionValidityUnit || 'YEARS');
         setOfficers(d.sheOfficers || []);
       })
       .catch((e) => setErr(errMsg(e, 'Gagal memuat pengaturan')))
@@ -92,8 +96,14 @@ function SheSettingsModal({ onClose }) {
     setMsg('');
 
     try {
-      await endpoints.sheSaveSettings({ notificationPhone: phone, notificationEmail: email });
-      setMsg('Pengaturan notifikasi berhasil disimpan!');
+      const saved = await endpoints.sheSaveSettings({
+        notificationPhone: phone,
+        notificationEmail: email,
+        inductionValidityValue: Math.max(1, parseInt(validityValue, 10) || 2),
+        inductionValidityUnit: validityUnit
+      });
+      if (onSaved) onSaved(saved);
+      setMsg('Pengaturan notifikasi & masa berlaku induction berhasil disimpan!');
       setTimeout(() => onClose(), 1200);
     } catch (e) {
       setErr(errMsg(e, 'Gagal menyimpan pengaturan'));
@@ -147,7 +157,36 @@ function SheSettingsModal({ onClose }) {
               onChange={(e) => setEmail(e.target.value)}
             />
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-              Setiap kali tamu pekerjaan pabrik check-in / check-out di Pos Security, sistem akan otomatis mengirim pemberitahuan WA &amp; Email ke kontak ini serta seluruh akun staf Departemen SHE.
+              Setiap kali tamu pekerjaan pabrik check-in / check-out di Pos Security, sistem akan otomatis mengirim pemberitahuan WA &amp; Email ke kontak ini serta seluruh akun staf Departemen SHE (kecuali tamu yang sudah berstatus <b>Sudah di Induction</b> dan masih berlaku).
+            </p>
+          </div>
+
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+            <label className="label text-xs">
+              Masa Berlaku Default Status &quot;Sudah di Induction&quot;:
+            </label>
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                min="1"
+                max="100"
+                className="input text-xs font-bold"
+                value={validityValue}
+                onChange={(e) => setValidityValue(e.target.value)}
+                required
+              />
+              <select
+                className="input text-xs font-semibold"
+                value={validityUnit}
+                onChange={(e) => setValidityUnit(e.target.value)}
+              >
+                <option value="DAYS">Hari</option>
+                <option value="MONTHS">Bulan</option>
+                <option value="YEARS">Tahun</option>
+              </select>
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+              Default: <b>2 Tahun</b> terhitung sejak tombol &quot;Sudah di Induction&quot; diklik. Dapat di-custom di sini atau langsung per tamu.
             </p>
           </div>
 
@@ -187,11 +226,34 @@ function SheSettingsModal({ onClose }) {
   );
 }
 
+function formatValidityLabel(val, unit) {
+  const u = unit === 'DAYS' ? 'Hari' : unit === 'MONTHS' ? 'Bulan' : 'Tahun';
+  return `${val} ${u}`;
+}
+
 // Modal Detail Tamu Pekerjaan & Salin Teks
-function GuestDetailModal({ visit, onClose, onResendWa, onToggleInduction }) {
+function GuestDetailModal({ visit, defaultValidity, onClose, onResendWa, onToggleInduction, onUpdateValidity }) {
   const [copied, setCopied] = useState(false);
   const [updatingInduction, setUpdatingInduction] = useState(false);
+  const [validityPreset, setValidityPreset] = useState('DEFAULT');
+  const [customValidDate, setCustomValidDate] = useState('');
+  const [editingValidity, setEditingValidity] = useState(false);
+  const [editValidDate, setEditValidDate] = useState('');
+  const [savingValidity, setSavingValidity] = useState(false);
   const guests = visit.guestNames || [];
+
+  useEffect(() => {
+    if (visit.inductionValidUntil) {
+      try {
+        setEditValidDate(new Date(visit.inductionValidUntil).toISOString().slice(0, 10));
+      } catch {
+        setEditValidDate('');
+      }
+    } else {
+      setEditValidDate('');
+    }
+    setEditingValidity(false);
+  }, [visit.id, visit.inductionValidUntil]);
 
   const copyText = () => {
     const isInductedText = visit.inductionStatus === 'COMPLETED' ? 'Sudah di Induction' : 'Butuh Induction SHE';
@@ -224,13 +286,40 @@ function GuestDetailModal({ visit, onClose, onResendWa, onToggleInduction }) {
   const handleInductionAction = async (targetStatus) => {
     setUpdatingInduction(true);
     try {
-      await onToggleInduction(visit, targetStatus);
+      const extra = {};
+      if (targetStatus === 'COMPLETED') {
+        if (validityPreset === '1Y') {
+          extra.validityValue = 1;
+          extra.validityUnit = 'YEARS';
+        } else if (validityPreset === '6M') {
+          extra.validityValue = 6;
+          extra.validityUnit = 'MONTHS';
+        } else if (validityPreset === '2Y') {
+          extra.validityValue = 2;
+          extra.validityUnit = 'YEARS';
+        } else if (validityPreset === 'CUSTOM' && customValidDate) {
+          extra.validUntil = customValidDate;
+        }
+      }
+      await onToggleInduction(visit, targetStatus, extra);
     } finally {
       setUpdatingInduction(false);
     }
   };
 
+  const handleSaveCustomValidity = async () => {
+    if (!editValidDate) return;
+    setSavingValidity(true);
+    try {
+      await onUpdateValidity(visit, { validUntil: editValidDate });
+      setEditingValidity(false);
+    } finally {
+      setSavingValidity(false);
+    }
+  };
+
   const isInducted = visit.inductionStatus === 'COMPLETED';
+  const isExpired = isInducted && visit.inductionValidUntil && new Date(visit.inductionValidUntil) <= new Date();
 
   return createPortal(
     <div className="fixed inset-0 z-[99999] bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-150">
@@ -366,10 +455,32 @@ function GuestDetailModal({ visit, onClose, onResendWa, onToggleInduction }) {
                     Diverifikasi oleh: <b>{visit.inductionByName}</b>
                   </p>
                 )}
+                {isInducted && visit.inductionValidUntil && (
+                  <div className="flex items-center gap-2 flex-wrap pt-0.5">
+                    <span className={`text-[11px] font-semibold flex items-center gap-1 ${
+                      isExpired ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-300'
+                    }`}>
+                      <Calendar size={12} />
+                      Berlaku s/d: <b>{fmtDate(visit.inductionValidUntil)}</b>
+                      {isExpired && (
+                        <span className="ml-1 px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-950 text-red-700 dark:text-red-300 text-[10px] font-bold">
+                          Kedaluwarsa
+                        </span>
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setEditingValidity((v) => !v)}
+                      className="text-[11px] font-bold text-brand-600 dark:text-brand-400 hover:underline"
+                    >
+                      {editingValidity ? 'Batal' : 'Custom Masa Berlaku'}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Action Button Induction */}
-              <div>
+              <div className="flex flex-col items-stretch sm:items-end gap-2">
                 {isInducted ? (
                   <button
                     type="button"
@@ -381,18 +492,68 @@ function GuestDetailModal({ visit, onClose, onResendWa, onToggleInduction }) {
                     <span>Ubah ke Belum Induction</span>
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={updatingInduction}
-                    onClick={() => handleInductionAction('COMPLETED')}
-                    className="btn-success text-xs py-2 px-4 rounded-xl font-bold flex items-center gap-1.5 shadow-sm active:scale-95 transition-all min-h-[38px]"
-                  >
-                    {updatingInduction ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={15} />}
-                    <span>Tandai Sudah di Induction</span>
-                  </button>
+                  <>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <select
+                        value={validityPreset}
+                        onChange={(e) => setValidityPreset(e.target.value)}
+                        className="input text-[11px] py-1.5 px-2.5 rounded-lg h-8 w-auto bg-white dark:bg-slate-900"
+                        title="Masa berlaku status Sudah di Induction"
+                      >
+                        <option value="DEFAULT">
+                          Berlaku {formatValidityLabel(defaultValidity?.value || 2, defaultValidity?.unit || 'YEARS')} (Default)
+                        </option>
+                        <option value="2Y">Berlaku 2 Tahun</option>
+                        <option value="1Y">Berlaku 1 Tahun</option>
+                        <option value="6M">Berlaku 6 Bulan</option>
+                        <option value="CUSTOM">Custom Tanggal...</option>
+                      </select>
+                      {validityPreset === 'CUSTOM' && (
+                        <input
+                          type="date"
+                          min={todayISO()}
+                          value={customValidDate}
+                          onChange={(e) => setCustomValidDate(e.target.value)}
+                          className="input text-[11px] py-1 px-2 rounded-lg h-8 w-auto bg-white dark:bg-slate-900"
+                        />
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={updatingInduction || (validityPreset === 'CUSTOM' && !customValidDate)}
+                      onClick={() => handleInductionAction('COMPLETED')}
+                      className="btn-success text-xs py-2 px-4 rounded-xl font-bold flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all min-h-[38px]"
+                    >
+                      {updatingInduction ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle2 size={15} />}
+                      <span>Tandai Sudah di Induction</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>
+
+            {/* Inline Editor Masa Berlaku */}
+            {isInducted && editingValidity && (
+              <div className="mt-3 pt-3 border-t border-emerald-200/80 dark:border-emerald-800/60 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                  Ubah Berlaku s/d:
+                </span>
+                <input
+                  type="date"
+                  value={editValidDate}
+                  onChange={(e) => setEditValidDate(e.target.value)}
+                  className="input text-xs py-1 px-2.5 rounded-lg h-8 w-auto bg-white dark:bg-slate-900"
+                />
+                <button
+                  type="button"
+                  disabled={savingValidity || !editValidDate}
+                  onClick={handleSaveCustomValidity}
+                  className="btn-primary text-xs py-1 px-3 rounded-lg h-8 font-bold"
+                >
+                  {savingValidity ? <Loader2 size={12} className="animate-spin" /> : 'Simpan'}
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Daftar Nama Tamu & Badge */}
@@ -516,6 +677,7 @@ export default function SheInduction() {
   const [error, setError] = useState('');
   const [selectedVisit, setSelectedVisit] = useState(null);
   const [showSettings, setShowSettings] = useState(false);
+  const [defaultValidity, setDefaultValidity] = useState({ value: 2, unit: 'YEARS' });
   const [actionMsg, setActionMsg] = useState('');
   const [hasAutoOpened, setHasAutoOpened] = useState(false);
 
@@ -542,6 +704,17 @@ export default function SheInduction() {
 
   useEffect(() => {
     loadStats();
+    endpoints
+      .sheSettings()
+      .then((d) => {
+        if (d?.inductionValidityValue || d?.inductionValidityUnit) {
+          setDefaultValidity({
+            value: d.inductionValidityValue || 2,
+            unit: d.inductionValidityUnit || 'YEARS'
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -581,9 +754,9 @@ export default function SheInduction() {
     }
   };
 
-  const handleToggleInduction = async (visit, targetStatus) => {
+  const handleToggleInduction = async (visit, targetStatus, extra = {}) => {
     try {
-      const res = await endpoints.sheUpdateInduction(visit.id, { status: targetStatus });
+      const res = await endpoints.sheUpdateInduction(visit.id, { status: targetStatus, ...extra });
       setRows((prev) =>
         prev.map((r) => (r.id === visit.id ? { ...r, ...res.visit } : r))
       );
@@ -600,6 +773,29 @@ export default function SheInduction() {
       customAlert({
         title: 'Gagal Memperbarui Status',
         message: errMsg(err, 'Gagal mengubah status induction K3'),
+        type: 'error'
+      });
+    }
+  };
+
+  const handleUpdateValidity = async (visit, payload) => {
+    try {
+      const res = await endpoints.sheUpdateInductionValidity(visit.id, payload);
+      setRows((prev) =>
+        prev.map((r) => (r.id === visit.id ? { ...r, ...res.visit } : r))
+      );
+      if (selectedVisit && selectedVisit.id === visit.id) {
+        setSelectedVisit((prev) => ({ ...prev, ...res.visit }));
+      }
+      customAlert({
+        title: 'Masa Berlaku Diperbarui',
+        message: res.message || 'Masa berlaku Safety Induction berhasil diperbarui.',
+        type: 'success'
+      });
+    } catch (err) {
+      customAlert({
+        title: 'Gagal Memperbarui Masa Berlaku',
+        message: errMsg(err, 'Gagal mengubah masa berlaku induction K3'),
         type: 'error'
       });
     }
@@ -820,9 +1016,18 @@ export default function SheInduction() {
                     {v.visitNumber}
                   </span>
                   {isInducted ? (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200/80 flex items-center gap-1">
-                      <CheckCircle2 size={11} className="text-emerald-600" /> {t('she.badge_inducted', 'Sudah di Induction')}
-                    </span>
+                    <div className="flex flex-col items-end gap-0.5">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200/80 flex items-center gap-1">
+                        <CheckCircle2 size={11} className="text-emerald-600" /> {t('she.badge_inducted', 'Sudah di Induction')}
+                      </span>
+                      {v.inductionValidUntil && (
+                        <span className={`text-[10px] font-medium ${
+                          v.isInductionValid === false ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
+                        }`}>
+                          {v.isInductionValid === false ? 'Kedaluwarsa' : `s/d ${fmtDate(v.inductionValidUntil)}`}
+                        </span>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300 border border-amber-200/80 flex items-center gap-1">
                       <ShieldAlert size={11} /> {t('she.badge_needs_induction', 'Butuh Induction SHE')}
@@ -989,10 +1194,21 @@ export default function SheInduction() {
                     </td>
                     <td className="td">
                       {isInducted ? (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800/80 shadow-2xs">
-                          <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
-                          {t('she.badge_inducted', 'Sudah di Induction')}
-                        </span>
+                        <div className="space-y-1">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1 rounded-full border border-emerald-200 dark:border-emerald-800/80 shadow-2xs">
+                            <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
+                            {t('she.badge_inducted', 'Sudah di Induction')}
+                          </span>
+                          {v.inductionValidUntil && (
+                            <div className={`text-[10.5px] font-medium pl-1 ${
+                              v.isInductionValid === false ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400'
+                            }`}>
+                              {v.isInductionValid === false
+                                ? `Kedaluwarsa (${fmtDate(v.inductionValidUntil)})`
+                                : `Berlaku s/d ${fmtDate(v.inductionValidUntil)}`}
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/60 px-2.5 py-1 rounded-full border border-amber-200/80 shadow-2xs">
                           <ShieldAlert size={12} />
@@ -1050,14 +1266,28 @@ export default function SheInduction() {
       {selectedVisit && (
         <GuestDetailModal
           visit={selectedVisit}
+          defaultValidity={defaultValidity}
           onClose={() => setSelectedVisit(null)}
           onResendWa={(v) => handleResendWa(v)}
           onToggleInduction={handleToggleInduction}
+          onUpdateValidity={handleUpdateValidity}
         />
       )}
 
       {/* Modal Pengaturan WA SHE */}
-      {showSettings && <SheSettingsModal onClose={() => setShowSettings(false)} />}
+      {showSettings && (
+        <SheSettingsModal
+          onClose={() => setShowSettings(false)}
+          onSaved={(saved) => {
+            if (saved?.inductionValidityValue || saved?.inductionValidityUnit) {
+              setDefaultValidity({
+                value: saved.inductionValidityValue || 2,
+                unit: saved.inductionValidityUnit || 'YEARS'
+              });
+            }
+          }}
+        />
+      )}
     </div>
   );
 }
