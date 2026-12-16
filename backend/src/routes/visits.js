@@ -1141,6 +1141,7 @@ publicRouter.post('/register', registerLimiter, async (req, res) => {
           fullName: visitor.fullName,
           phone: visitor.phone,
           identityNumber: visitor.identityNumber,
+          purpose: purpose.trim(),
           workDescription: cleanWorkDesc
         })
       : null;
@@ -1672,6 +1673,7 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
           fullName: visitor.fullName,
           phone: visitor.phone,
           identityNumber: visitor.identityNumber,
+          purpose: purpose.trim(),
           workDescription: cleanWorkDesc
         })
       : null;

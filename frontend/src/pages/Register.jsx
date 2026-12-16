@@ -883,12 +883,18 @@ export default function Register() {
 
                 {/* Tujuan Area & Klasifikasi K3 */}
                 {(() => {
+                  const normPurpose = (form.purpose || '').trim().replace(/\s+/g, ' ').toLowerCase();
                   const normWork = (form.workDescription || '').trim().replace(/\s+/g, ' ').toLowerCase();
                   const matchedInduction =
                     form.destinationArea === 'PLANT_WORK' &&
                     returningVisitor?.validInductions?.length > 0 &&
+                    normPurpose &&
                     normWork
-                      ? returningVisitor.validInductions.find((vi) => vi.normalizedWorkDescription === normWork)
+                      ? returningVisitor.validInductions.find(
+                          (vi) =>
+                            vi.normalizedPurpose === normPurpose &&
+                            vi.normalizedWorkDescription === normWork
+                        )
                       : null;
 
                   return (
@@ -963,7 +969,7 @@ export default function Register() {
                                 <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
                                   {t(
                                     'register.induction_already_form_desc',
-                                    'Data tamu (Nama, WhatsApp, NIK, dan Rincian Pekerjaan) sesuai dengan riwayat Safety Induction sebelumnya.'
+                                    'Data tamu (Nama, WhatsApp, NIK, Keperluan Kunjungan, dan Rincian Pekerjaan) sesuai dengan riwayat Safety Induction sebelumnya.'
                                   )}
                                 </p>
                               </div>

@@ -18,6 +18,10 @@ export function normalizeWorkDescription(str) {
   return String(str || '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+export function normalizePurpose(str) {
+  return String(str || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export function normalizeIdentityNumber(str) {
   return String(str || '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
 }
@@ -71,15 +75,16 @@ export function resolveEffectiveValidUntil(visit, defaultSetting = { value: DEFA
 
 /**
  * Cek apakah tamu sudah memiliki Safety Induction yang masih berlaku
- * berdasarkan kecocokan: Nama, Nomor WhatsApp, NIK, dan Rincian Pekerjaan.
+ * berdasarkan kecocokan: Nama, Nomor WhatsApp, NIK, Keperluan Kunjungan, dan Rincian Pekerjaan.
  */
-export async function findValidInduction({ fullName, phone, identityNumber, workDescription, now = new Date() }) {
+export async function findValidInduction({ fullName, phone, identityNumber, purpose, workDescription, now = new Date() }) {
   const cleanName = normalizeFullName(fullName);
   const cleanPhone = normalizePhoneNumber(phone);
   const cleanNik = normalizeIdentityNumber(identityNumber);
+  const cleanPurpose = normalizePurpose(purpose);
   const cleanWork = normalizeWorkDescription(workDescription);
 
-  if (!cleanName || !cleanPhone || !cleanNik || !cleanWork) {
+  if (!cleanName || !cleanPhone || !cleanNik || !cleanPurpose || !cleanWork) {
     return null;
   }
 
@@ -104,6 +109,7 @@ export async function findValidInduction({ fullName, phone, identityNumber, work
   for (const v of candidates) {
     if (normalizeFullName(v.visitor?.fullName) !== cleanName) continue;
     if (normalizeIdentityNumber(v.visitor?.identityNumber) !== cleanNik) continue;
+    if (normalizePurpose(v.purpose) !== cleanPurpose) continue;
     if (normalizeWorkDescription(v.workDescription) !== cleanWork) continue;
 
     const validUntil = resolveEffectiveValidUntil(v, setting);
@@ -119,8 +125,8 @@ export async function findValidInduction({ fullName, phone, identityNumber, work
 }
 
 /**
- * Ambil semua rincian pekerjaan yang masih memiliki induction aktif/valid untuk tamu tertentu
- * (kecocokan Nama, Nomor WhatsApp, dan NIK).
+ * Ambil semua kombinasi keperluan & rincian pekerjaan yang masih memiliki induction aktif/valid
+ * untuk tamu tertentu (kecocokan Nama, Nomor WhatsApp, dan NIK).
  */
 export async function findAllValidInductionsForVisitor({ fullName, phone, identityNumber, now = new Date() }) {
   const cleanName = normalizeFullName(fullName);
@@ -149,21 +155,27 @@ export async function findAllValidInductionsForVisitor({ fullName, phone, identi
     take: 50
   });
 
-  const seenWork = new Set();
+  const seenKey = new Set();
   const validList = [];
 
   for (const v of candidates) {
     if (normalizeFullName(v.visitor?.fullName) !== cleanName) continue;
     if (normalizeIdentityNumber(v.visitor?.identityNumber) !== cleanNik) continue;
 
+    const normPurpose = normalizePurpose(v.purpose);
     const normWork = normalizeWorkDescription(v.workDescription);
-    if (!normWork || seenWork.has(normWork)) continue;
+    if (!normPurpose || !normWork) continue;
+
+    const comboKey = `${normPurpose}|${normWork}`;
+    if (seenKey.has(comboKey)) continue;
 
     const validUntil = resolveEffectiveValidUntil(v, setting);
     if (validUntil && validUntil > now) {
-      seenWork.add(normWork);
+      seenKey.add(comboKey);
       validList.push({
         visitNumber: v.visitNumber,
+        purpose: v.purpose,
+        normalizedPurpose: normPurpose,
         workDescription: v.workDescription,
         normalizedWorkDescription: normWork,
         inductionAt: v.inductionAt,
