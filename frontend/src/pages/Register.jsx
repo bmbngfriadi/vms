@@ -904,27 +904,25 @@ export default function Register() {
                         {/* Opsi Kantor */}
                         <div
                           onClick={() => setForm((c) => ({ ...c, destinationArea: 'OFFICE' }))}
-                          className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
+                          className={`cursor-pointer p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 min-w-0 ${
                             form.destinationArea === 'OFFICE'
                               ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
                               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Building2 size={16} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
-                              <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
-                            </div>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 shrink-0">
-                              {t('register.badge_office_barcode_she', 'Induction via Barcode SHE')}
-                            </span>
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Building2 size={16} className={`shrink-0 ${form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'}`} />
+                            <span className="text-xs font-bold text-slate-900 dark:text-white leading-snug">Area Kantor (Office)</span>
                           </div>
+                          <span className="self-start inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300">
+                            {t('register.badge_office_barcode_she', 'Induction via Barcode SHE')}
+                          </span>
                         </div>
 
                         {/* Opsi Pabrik / Lapangan */}
                         <div
                           onClick={() => setForm((c) => ({ ...c, destinationArea: 'PLANT_WORK' }))}
-                          className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${
+                          className={`cursor-pointer p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 min-w-0 ${
                             form.destinationArea === 'PLANT_WORK'
                               ? matchedInduction
                                 ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-1 ring-emerald-500'
@@ -932,21 +930,19 @@ export default function Register() {
                               : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
                           }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <HardHat size={16} className={form.destinationArea === 'PLANT_WORK' ? (matchedInduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'text-slate-400'} />
-                              <span className="text-xs font-bold text-slate-900 dark:text-white">Area Pabrik / Lapangan</span>
-                            </div>
-                            {matchedInduction ? (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
-                                {t('register.badge_already_inducted', 'Sudah di Induction')}
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
-                                Wajib Induction K3
-                              </span>
-                            )}
+                          <div className="flex items-center gap-2 min-w-0">
+                            <HardHat size={16} className={`shrink-0 ${form.destinationArea === 'PLANT_WORK' ? (matchedInduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'text-slate-400'}`} />
+                            <span className="text-xs font-bold text-slate-900 dark:text-white leading-snug">Area Pabrik / Lapangan</span>
                           </div>
+                          {matchedInduction ? (
+                            <span className="self-start inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
+                              {t('register.badge_already_inducted', 'Sudah di Induction')}
+                            </span>
+                          ) : (
+                            <span className="self-start inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
+                              Wajib Induction K3
+                            </span>
+                          )}
                         </div>
                       </div>
 

@@ -1194,9 +1194,15 @@ function CreateModal({ user, onClose, onCreated }) {
   }
 
   return (
-    <Modal title={t('visits.btn_preregister', 'Buat Janji Temu Tamu')} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
+    <Modal title={t('visits.btn_preregister', 'Buat Janji Temu Tamu')} onClose={onClose} maxWidth="max-w-2xl">
+      <form onSubmit={submit} className="space-y-5">
+        <div className="flex items-center gap-2 pb-1.5 border-b border-slate-100 dark:border-slate-800">
+          <User size={15} className="text-brand-500" />
+          <h4 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+            {t('register.section_guest', 'Data Tamu')}
+          </h4>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 w-full min-w-0">
           <div className="sm:col-span-2 w-full min-w-0">
             <label className="label">{t('register.full_name', 'Nama Tamu *')}</label>
             <input className="input" value={form.fullName} onChange={set('fullName')} required />
@@ -1377,6 +1383,13 @@ function CreateModal({ user, onClose, onCreated }) {
               required
             />
           </div>
+
+          <div className="sm:col-span-2 flex items-center gap-2 pb-1.5 pt-2 border-b border-slate-100 dark:border-slate-800">
+            <Briefcase size={15} className="text-brand-500" />
+            <h4 className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+              {t('register.section_purpose', 'Tujuan Kunjungan & Jadwal')}
+            </h4>
+          </div>
           <div className="w-full min-w-0">
             <label className="label">{t('register.department', 'Departemen *')}</label>
             <select
@@ -1465,46 +1478,42 @@ function CreateModal({ user, onClose, onCreated }) {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <div
                     onClick={() => setForm((c) => ({ ...c, destinationArea: 'OFFICE' }))}
-                    className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${form.destinationArea === 'OFFICE'
+                    className={`cursor-pointer p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 min-w-0 ${form.destinationArea === 'OFFICE'
                         ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
                       }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Building2 size={15} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 shrink-0">
-                        {t('register.badge_office_barcode_she', 'Induction via Barcode SHE')}
-                      </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Building2 size={16} className={`shrink-0 ${form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'}`} />
+                      <span className="text-xs font-bold text-slate-900 dark:text-white leading-snug">Area Kantor (Office)</span>
                     </div>
+                    <span className="self-start inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300">
+                      {t('register.badge_office_barcode_she', 'Induction via Barcode SHE')}
+                    </span>
                   </div>
 
                   <div
                     onClick={() => setForm((c) => ({ ...c, destinationArea: 'PLANT_WORK' }))}
-                    className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${form.destinationArea === 'PLANT_WORK'
+                    className={`cursor-pointer p-3.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2 min-w-0 ${form.destinationArea === 'PLANT_WORK'
                         ? matchedInduction
                           ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-1 ring-emerald-500'
                           : 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-500'
                         : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
                       }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <HardHat size={15} className={form.destinationArea === 'PLANT_WORK' ? (matchedInduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'text-slate-400'} />
-                        <span className="text-xs font-bold text-slate-900 dark:text-white">Area Pabrik / Lapangan</span>
-                      </div>
-                      {matchedInduction ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 shrink-0">
-                          {t('register.badge_already_inducted', 'Sudah di Induction')}
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 shrink-0">
-                          Wajib Induction K3
-                        </span>
-                      )}
+                    <div className="flex items-center gap-2 min-w-0">
+                      <HardHat size={16} className={`shrink-0 ${form.destinationArea === 'PLANT_WORK' ? (matchedInduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'text-slate-400'}`} />
+                      <span className="text-xs font-bold text-slate-900 dark:text-white leading-snug">Area Pabrik / Lapangan</span>
                     </div>
+                    {matchedInduction ? (
+                      <span className="self-start inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300">
+                        {t('register.badge_already_inducted', 'Sudah di Induction')}
+                      </span>
+                    ) : (
+                      <span className="self-start inline-flex items-center text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
+                        Wajib Induction K3
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -1707,11 +1716,11 @@ function CreateModal({ user, onClose, onCreated }) {
   );
 }
 
-function Modal({ title, onClose, children }) {
+function Modal({ title, onClose, children, maxWidth = 'max-w-lg' }) {
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs" onClick={onClose} />
-      <div className="relative z-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl my-auto max-h-[92vh] flex flex-col">
+      <div className={`relative z-10 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full ${maxWidth} shadow-2xl my-auto max-h-[92vh] flex flex-col`}>
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 shrink-0">
           <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">{title}</h3>
           <button onClick={onClose} className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg">
