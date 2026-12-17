@@ -2133,6 +2133,11 @@ function resolveVisitBarcodeToken(visit) {
   return fallback ? { tokenRow: fallback, tokenType: fallback.type || 'CHECK_IN' } : null;
 }
 
+function findTokenByType(visit, type) {
+  const list = (visit.tokens || []).filter((t) => t.type === type);
+  return list.find((t) => !t.isUsed) || list[0] || null;
+}
+
 router.get('/:id/barcode', authenticate, async (req, res) => {
   try {
     if (!req.user.features?.['page.visits']) {
@@ -2147,13 +2152,32 @@ router.get('/:id/barcode', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Anda tidak memiliki akses untuk melihat barcode departemen lain' });
     }
 
-    const resolved = resolveVisitBarcodeToken(visit);
-    if (!resolved) {
+    const inTok = findTokenByType(visit, 'CHECK_IN');
+    const outTok = findTokenByType(visit, 'CHECK_OUT');
+
+    if (!inTok && !outTok) {
       return res.status(404).json({ error: 'Barcode tidak tersedia untuk kunjungan ini' });
     }
 
-    const url = passUrl(resolved.tokenRow.token, req);
-    const qr = await qrDataUrl(url);
+    const checkIn = inTok
+      ? {
+          tokenType: 'CHECK_IN',
+          isUsed: inTok.isUsed,
+          passUrl: passUrl(inTok.token, req),
+          qrDataUrl: await qrDataUrl(passUrl(inTok.token, req))
+        }
+      : null;
+
+    const checkOut = outTok
+      ? {
+          tokenType: 'CHECK_OUT',
+          isUsed: outTok.isUsed,
+          passUrl: passUrl(outTok.token, req),
+          qrDataUrl: await qrDataUrl(passUrl(outTok.token, req))
+        }
+      : null;
+
+    const defaultPass = visit.status === 'CHECKED_IN' && checkOut ? checkOut : checkIn || checkOut;
 
     res.json({
       ok: true,
@@ -2161,10 +2185,12 @@ router.get('/:id/barcode', authenticate, async (req, res) => {
       visitNumber: visit.visitNumber,
       visitType: visit.visitType,
       status: visit.status,
-      tokenType: resolved.tokenType,
-      isUsed: resolved.tokenRow.isUsed,
-      passUrl: url,
-      qrDataUrl: qr,
+      tokenType: defaultPass.tokenType,
+      isUsed: defaultPass.isUsed,
+      passUrl: defaultPass.passUrl,
+      qrDataUrl: defaultPass.qrDataUrl,
+      checkIn,
+      checkOut,
       visitorName: visit.visitor?.fullName || '-',
       company: visit.visitor?.company || null,
       departmentName: visit.department?.name || '-',
@@ -2204,7 +2230,15 @@ router.post('/:id/resend-barcode', authenticate, async (req, res) => {
       return res.status(400).json({ error: 'Barcode tidak dapat dikirim ulang karena kunjungan sudah selesai atau dibatalkan' });
     }
 
-    const resolved = resolveVisitBarcodeToken(visit);
+    const requestedType = req.body?.tokenType;
+    let resolved = null;
+    if (requestedType === 'CHECK_IN' || requestedType === 'CHECK_OUT') {
+      const tok = findTokenByType(visit, requestedType);
+      if (tok) resolved = { tokenRow: tok, tokenType: requestedType };
+    }
+    if (!resolved) {
+      resolved = resolveVisitBarcodeToken(visit);
+    }
     if (!resolved) {
       return res.status(404).json({ error: 'Barcode tidak tersedia untuk kunjungan ini' });
     }

@@ -741,6 +741,7 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, canViewBar
 function BarcodeModal({ visit, onClose }) {
   const { alert: customAlert } = useDialog();
   const [data, setData] = useState(null);
+  const [activeType, setActiveType] = useState('CHECK_IN');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [resending, setResending] = useState(false);
@@ -752,27 +753,36 @@ function BarcodeModal({ visit, onClose }) {
     setError('');
     endpoints
       .visitBarcode(visit.id)
-      .then(setData)
+      .then((d) => {
+        setData(d);
+        setActiveType(d.tokenType || (d.checkOut && d.status === 'CHECKED_IN' ? 'CHECK_OUT' : 'CHECK_IN'));
+      })
       .catch((e) => setError(errMsg(e, 'Gagal memuat barcode kunjungan')))
       .finally(() => setLoading(false));
   }, [visit.id]);
 
   const canResend = data && !['CHECKED_OUT', 'REJECTED', 'CANCELLED'].includes(data.status);
-  const isCheckOut = data?.tokenType === 'CHECK_OUT';
+  const activePass =
+    activeType === 'CHECK_OUT' && data?.checkOut
+      ? data.checkOut
+      : data?.checkIn || data?.checkOut || (data ? { tokenType: data.tokenType, passUrl: data.passUrl, qrDataUrl: data.qrDataUrl } : null);
+  const isCheckOut = activePass?.tokenType === 'CHECK_OUT';
+  const hasCheckIn = Boolean(data?.checkIn);
+  const hasCheckOut = Boolean(data?.checkOut);
 
   const handleDownload = async () => {
-    if (!data?.qrDataUrl) return;
+    if (!activePass?.qrDataUrl) return;
     const ok = isCheckOut
       ? await downloadCheckOutPassPng({
-          qrDataUrl: data.qrDataUrl,
+          qrDataUrl: activePass.qrDataUrl,
           visitNumber: data.visitNumber,
           visitorName: data.visitorName,
           badgeNumber: data.badgeNumber,
           checkInAt: data.checkInAt
         })
       : await downloadInvitationPassPng({
-          qrDataUrl: data.qrDataUrl,
-          passUrl: data.passUrl,
+          qrDataUrl: activePass.qrDataUrl,
+          passUrl: activePass.passUrl,
           visitNumber: data.visitNumber,
           visitorName: data.visitorName,
           company: data.company,
@@ -792,12 +802,12 @@ function BarcodeModal({ visit, onClose }) {
   };
 
   const handleShare = async () => {
-    if (!data?.qrDataUrl) return;
+    if (!activePass?.qrDataUrl) return;
     setSharing(true);
     try {
       if (isCheckOut) {
         await saveOrShareCheckOutPass({
-          qrDataUrl: data.qrDataUrl,
+          qrDataUrl: activePass.qrDataUrl,
           visitNumber: data.visitNumber,
           visitorName: data.visitorName,
           badgeNumber: data.badgeNumber,
@@ -805,8 +815,8 @@ function BarcodeModal({ visit, onClose }) {
         });
       } else {
         const res = await shareInvitationPass({
-          qrDataUrl: data.qrDataUrl,
-          passUrl: data.passUrl,
+          qrDataUrl: activePass.qrDataUrl,
+          passUrl: activePass.passUrl,
           visitNumber: data.visitNumber,
           visitorName: data.visitorName,
           company: data.company,
@@ -832,7 +842,7 @@ function BarcodeModal({ visit, onClose }) {
   const handleResend = async () => {
     setResending(true);
     try {
-      const res = await endpoints.visitResendBarcode(visit.id);
+      const res = await endpoints.visitResendBarcode(visit.id, activePass?.tokenType);
       customAlert({
         title: 'Barcode Terkirim Ulang',
         message: res.message || 'Barcode berhasil dikirim ulang ke tamu.',
@@ -864,8 +874,40 @@ function BarcodeModal({ visit, onClose }) {
         </div>
       )}
 
-      {!loading && data && (
+      {!loading && data && activePass && (
         <div className="space-y-4">
+          {/* Tombol Pilih Barcode Check-In / Check-Out (Check-Out hanya muncul jika sudah check-in) */}
+          <div className={`grid ${hasCheckIn && hasCheckOut ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
+            {hasCheckIn && (
+              <button
+                type="button"
+                onClick={() => setActiveType('CHECK_IN')}
+                className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  !isCheckOut
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <QrCode size={14} />
+                <span>Barcode Check-In</span>
+              </button>
+            )}
+            {hasCheckOut && (
+              <button
+                type="button"
+                onClick={() => setActiveType('CHECK_OUT')}
+                className={`py-2 px-3 rounded-xl border text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  isCheckOut
+                    ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 ring-1 ring-amber-500'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <QrCode size={14} />
+                <span>Barcode Check-Out</span>
+              </button>
+            )}
+          </div>
+
           <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-4 text-center space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">
@@ -895,7 +937,7 @@ function BarcodeModal({ visit, onClose }) {
                 <span className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-brand-600 rounded-tr-lg" />
                 <span className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-brand-600 rounded-bl-lg" />
                 <span className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-brand-600 rounded-br-lg" />
-                <img src={data.qrDataUrl} alt="QR Barcode Kunjungan" className="w-48 h-48 mx-auto" />
+                <img src={activePass.qrDataUrl} alt="QR Barcode Kunjungan" className="w-48 h-48 mx-auto" />
               </div>
             </div>
 

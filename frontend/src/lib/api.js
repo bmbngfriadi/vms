@@ -52,7 +52,7 @@ export const endpoints = {
   visits: (params) => api.get('/visits', { params }).then((r) => r.data),
   visit: (id) => api.get(`/visits/${id}`).then((r) => r.data),
   visitBarcode: (id) => api.get(`/visits/${id}/barcode`).then((r) => r.data),
-  visitResendBarcode: (id) => api.post(`/visits/${id}/resend-barcode`).then((r) => r.data),
+  visitResendBarcode: (id, tokenType) => api.post(`/visits/${id}/resend-barcode`, tokenType ? { tokenType } : {}).then((r) => r.data),
   createVisit: (payload) => api.post('/visits', payload).then((r) => r.data),
   scan: (code) => api.post('/visits/scan', { code }).then((r) => r.data),
   checkIn: (id, payload) => api.post(`/visits/${id}/check-in`, payload).then((r) => r.data),
