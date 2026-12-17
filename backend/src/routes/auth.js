@@ -40,6 +40,7 @@ export const publicUser = (u) => ({
   email: u.email,
   phone: u.phone,
   role: u.role,
+  departmentId: u.departmentId || u.department?.id || null,
   department: u.department ? { id: u.department.id, name: u.department.name, code: u.department.code } : null,
   canReceiveVisits: u.canReceiveVisits,
   features: featuresFor(u)

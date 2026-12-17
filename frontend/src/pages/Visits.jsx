@@ -48,9 +48,10 @@ export default function Visits() {
   const [showQrModal, setShowQrModal] = useState(false);
   const [barcodeVisit, setBarcodeVisit] = useState(null);
 
+  const userDeptId = user?.departmentId || user?.department?.id;
   const canViewBarcode = (v) =>
     can('visit.barcode') &&
-    (user?.role === 'ADMIN' || Boolean(user?.departmentId && v?.department?.id === user.departmentId));
+    (user?.role === 'ADMIN' || Boolean(userDeptId && v?.department?.id === userDeptId));
 
   useEffect(() => {
     const paramStatus = searchParams.get('status');
@@ -1010,7 +1011,7 @@ function CreateModal({ user, onClose, onCreated }) {
     company: '',
     identityNumber: '',
     identityPhoto: '',
-    departmentId: user?.role === 'ADMIN' ? '' : user?.departmentId || '',
+    departmentId: user?.role === 'ADMIN' ? '' : user?.departmentId || user?.department?.id || '',
     picUserId: user?.role === 'ADMIN' ? '' : user?.id || '',
     purpose: '',
     destinationArea: 'OFFICE',
