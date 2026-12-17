@@ -23,10 +23,12 @@ import {
   Smartphone,
   Users,
   ShieldAlert,
-  Download
+  Download,
+  Share2
 } from 'lucide-react';
 import { endpoints, errMsg, fmtTime } from '../lib/api.js';
 import { downloadCheckOutPassPng, saveOrShareCheckOutPass } from '../lib/checkoutPassImage.js';
+import { downloadInvitationPassPng, shareInvitationPass } from '../lib/invitationPassImage.js';
 import { useTheme } from '../lib/theme.jsx';
 import { useI18n } from '../lib/i18n.jsx';
 import { useDialog } from '../lib/dialog.jsx';
@@ -618,7 +620,86 @@ export default function Pass() {
               )}
             </div>
 
-            {/* ================= TAMPILAN 1: FORM CHECK-IN LANGSUNG ================= */}
+            {/* ================= TAMPILAN 1: PASS DIGITAL QR & FORM CHECK-IN ================= */}
+            {isCheckInAction && data.qrDataUrl && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 text-center space-y-3">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900/60 text-[11px] font-bold uppercase tracking-wider text-brand-700 dark:text-brand-300">
+                  <QrCode size={13} />
+                  <span>Pass Kunjungan Digital</span>
+                </div>
+
+                <div className="flex justify-center">
+                  <div className="relative p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+                    <span className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-brand-600 rounded-tl-lg" />
+                    <span className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-brand-600 rounded-tr-lg" />
+                    <span className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-brand-600 rounded-bl-lg" />
+                    <span className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-brand-600 rounded-br-lg" />
+                    <img
+                      src={data.qrDataUrl}
+                      alt="QR Code Pass Kunjungan Digital"
+                      className="w-48 h-48 sm:w-52 sm:h-52 mx-auto"
+                    />
+                  </div>
+                </div>
+
+                <p className="text-[11.5px] text-slate-600 dark:text-slate-300 leading-relaxed">
+                  Tunjukkan QR Code ini kepada petugas Security di <b>{data.entryGate || 'POS 1'}</b> saat tiba.
+                </p>
+
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      downloadInvitationPassPng({
+                        qrDataUrl: data.qrDataUrl,
+                        passUrl: window.location.href,
+                        visitNumber: data.visitNumber,
+                        visitorName: data.visitorName,
+                        company: data.company,
+                        departmentName: data.department,
+                        picName: data.picName,
+                        scheduledDate: data.scheduledDate,
+                        expectedTime: data.expectedTime,
+                        entryGate: data.entryGate,
+                        numberOfVisitors: data.numberOfVisitors,
+                        destinationArea: data.destinationArea,
+                        inductionStatus: data.inductionStatus
+                      })
+                    }
+                    className="btn-ghost py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5"
+                  >
+                    <Download size={14} className="text-brand-600 dark:text-brand-400" />
+                    <span>Download</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      shareInvitationPass({
+                        qrDataUrl: data.qrDataUrl,
+                        passUrl: window.location.href,
+                        visitNumber: data.visitNumber,
+                        visitorName: data.visitorName,
+                        company: data.company,
+                        departmentName: data.department,
+                        picName: data.picName,
+                        scheduledDate: data.scheduledDate,
+                        expectedTime: data.expectedTime,
+                        entryGate: data.entryGate,
+                        numberOfVisitors: data.numberOfVisitors,
+                        destinationArea: data.destinationArea,
+                        inductionStatus: data.inductionStatus
+                      })
+                    }
+                    className="btn-ghost py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5"
+                  >
+                    <Share2 size={14} className="text-emerald-600 dark:text-emerald-400" />
+                    <span>Share</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* ================= FORM VALIDASI CHECK-IN SECURITY ================= */}
             {isCheckInAction && (
               <form noValidate onSubmit={handleCheckIn} className="space-y-3.5 pt-1">
                 <div className="p-3 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/50 space-y-3">

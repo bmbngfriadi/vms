@@ -1334,6 +1334,8 @@ publicRouter.get('/pass/:token', optionalAuthenticate, async (req, res) => {
       picUserId: visit.picUserId,
       picName: visit.picUser?.name || visit.picNameManual,
       purpose: visit.purpose,
+      scheduledDate: visit.scheduledDate,
+      expectedTime: visit.expectedTime,
       numberOfVisitors: visit.numberOfVisitors || 1,
       guestNames: safeGuests,
       vehiclePlate: visit.vehiclePlate,
