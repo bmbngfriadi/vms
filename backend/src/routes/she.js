@@ -6,7 +6,8 @@ import { wibDayRange, wibTodayRange, buildVisitSearchOR } from '../lib/visitSear
 import {
   getInductionValiditySetting,
   calculateValidUntil,
-  resolveEffectiveValidUntil
+  resolveEffectiveValidUntil,
+  syncMatchingPendingVisits
 } from '../lib/induction.js';
 import * as msg from '../wa/messages.js';
 import { notify } from '../wa/notify.js';
@@ -435,6 +436,12 @@ router.post(
         },
         include: VISIT_INCLUDE
       });
+
+      if (isCompleted) {
+        await syncMatchingPendingVisits(updated).catch((e) =>
+          console.error('[SHE Sync Pending] error:', e.message)
+        );
+      }
 
       res.json({
         ok: true,

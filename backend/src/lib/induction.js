@@ -14,6 +14,21 @@ export function normalizePhoneNumber(phone) {
   return p;
 }
 
+export function buildPhoneVariants(phone) {
+  const norm = normalizePhoneNumber(phone);
+  const raw = String(phone || '').trim();
+  const variants = new Set();
+  if (raw) variants.add(raw);
+  if (norm) {
+    variants.add(norm);
+    if (norm.startsWith('0')) {
+      variants.add('62' + norm.slice(1));
+      variants.add('+62' + norm.slice(1));
+    }
+  }
+  return Array.from(variants);
+}
+
 export function normalizeWorkDescription(str) {
   return String(str || '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
@@ -89,13 +104,17 @@ export async function findValidInduction({ fullName, phone, identityNumber, purp
   }
 
   const setting = await getInductionValiditySetting();
+  const phoneVariants = buildPhoneVariants(phone);
 
   const candidates = await prisma.visit.findMany({
     where: {
       requiresInduction: true,
       inductionStatus: 'COMPLETED',
       visitor: {
-        phone: cleanPhone
+        OR: [
+          { phone: { in: phoneVariants } },
+          { identityNumber: cleanNik }
+        ]
       }
     },
     include: {
@@ -108,6 +127,7 @@ export async function findValidInduction({ fullName, phone, identityNumber, purp
 
   for (const v of candidates) {
     if (normalizeFullName(v.visitor?.fullName) !== cleanName) continue;
+    if (normalizePhoneNumber(v.visitor?.phone) !== cleanPhone) continue;
     if (normalizeIdentityNumber(v.visitor?.identityNumber) !== cleanNik) continue;
     if (normalizePurpose(v.purpose) !== cleanPurpose) continue;
     if (normalizeWorkDescription(v.workDescription) !== cleanWork) continue;
@@ -138,13 +158,17 @@ export async function findAllValidInductionsForVisitor({ fullName, phone, identi
   }
 
   const setting = await getInductionValiditySetting();
+  const phoneVariants = buildPhoneVariants(phone);
 
   const candidates = await prisma.visit.findMany({
     where: {
       requiresInduction: true,
       inductionStatus: 'COMPLETED',
       visitor: {
-        phone: cleanPhone
+        OR: [
+          { phone: { in: phoneVariants } },
+          { identityNumber: cleanNik }
+        ]
       }
     },
     include: {
@@ -160,6 +184,7 @@ export async function findAllValidInductionsForVisitor({ fullName, phone, identi
 
   for (const v of candidates) {
     if (normalizeFullName(v.visitor?.fullName) !== cleanName) continue;
+    if (normalizePhoneNumber(v.visitor?.phone) !== cleanPhone) continue;
     if (normalizeIdentityNumber(v.visitor?.identityNumber) !== cleanNik) continue;
 
     const normPurpose = normalizePurpose(v.purpose);
@@ -186,4 +211,109 @@ export async function findAllValidInductionsForVisitor({ fullName, phone, identi
   }
 
   return validList;
+}
+
+/**
+ * Sinkronkan status induction pada kunjungan lain yang masih menunggu/belum induction
+ * jika memiliki 5 kriteria yang sama dengan kunjungan yang baru ditandai COMPLETED.
+ */
+export async function syncMatchingPendingVisits(sourceVisit) {
+  if (!sourceVisit || sourceVisit.inductionStatus !== 'COMPLETED') return 0;
+
+  const cleanName = normalizeFullName(sourceVisit.visitor?.fullName);
+  const cleanPhone = normalizePhoneNumber(sourceVisit.visitor?.phone);
+  const cleanNik = normalizeIdentityNumber(sourceVisit.visitor?.identityNumber);
+  const cleanPurpose = normalizePurpose(sourceVisit.purpose);
+  const cleanWork = normalizeWorkDescription(sourceVisit.workDescription);
+
+  if (!cleanName || !cleanPhone || !cleanNik || !cleanPurpose || !cleanWork) return 0;
+
+  const phoneVariants = buildPhoneVariants(cleanPhone);
+  const pendingCandidates = await prisma.visit.findMany({
+    where: {
+      id: { not: sourceVisit.id },
+      requiresInduction: true,
+      inductionStatus: { not: 'COMPLETED' },
+      status: { notIn: ['REJECTED', 'CANCELLED'] },
+      visitor: {
+        OR: [
+          { phone: { in: phoneVariants } },
+          { identityNumber: cleanNik }
+        ]
+      }
+    },
+    include: {
+      visitor: { select: { fullName: true, phone: true, identityNumber: true } }
+    },
+    take: 100
+  });
+
+  const matchingIds = pendingCandidates
+    .filter(
+      (v) =>
+        normalizeFullName(v.visitor?.fullName) === cleanName &&
+        normalizePhoneNumber(v.visitor?.phone) === cleanPhone &&
+        normalizeIdentityNumber(v.visitor?.identityNumber) === cleanNik &&
+        normalizePurpose(v.purpose) === cleanPurpose &&
+        normalizeWorkDescription(v.workDescription) === cleanWork
+    )
+    .map((v) => v.id);
+
+  if (matchingIds.length === 0) return 0;
+
+  await prisma.visit.updateMany({
+    where: { id: { in: matchingIds } },
+    data: {
+      inductionStatus: 'COMPLETED',
+      inductionAt: sourceVisit.inductionAt || new Date(),
+      inductionValidUntil: sourceVisit.inductionValidUntil || null,
+      inductionById: sourceVisit.inductionById || null,
+      inductionNotes: `Otomatis valid dari kunjungan ${sourceVisit.visitNumber}`
+    }
+  });
+
+  return matchingIds.length;
+}
+
+/**
+ * Pastikan status induction kunjungan diperbarui jika tamu sudah memiliki induction aktif
+ * sebelum check-in divalidasi (mencegah notifikasi SHE berulang).
+ */
+export async function ensureVisitInductionStatus(visit) {
+  if (!visit || !visit.requiresInduction || visit.inductionStatus === 'COMPLETED') {
+    return visit;
+  }
+
+  const matched = await findValidInduction({
+    fullName: visit.visitor?.fullName,
+    phone: visit.visitor?.phone,
+    identityNumber: visit.visitor?.identityNumber,
+    purpose: visit.purpose,
+    workDescription: visit.workDescription
+  });
+
+  if (!matched) return visit;
+
+  try {
+    const updated = await prisma.visit.update({
+      where: { id: visit.id },
+      data: {
+        inductionStatus: 'COMPLETED',
+        inductionAt: matched.visit.inductionAt,
+        inductionValidUntil: matched.validUntil,
+        inductionById: matched.visit.inductionById,
+        inductionNotes: `Otomatis valid dari kunjungan ${matched.visit.visitNumber}`
+      }
+    });
+    return {
+      ...visit,
+      inductionStatus: updated.inductionStatus,
+      inductionAt: updated.inductionAt,
+      inductionValidUntil: updated.inductionValidUntil,
+      inductionById: updated.inductionById,
+      inductionNotes: updated.inductionNotes
+    };
+  } catch {
+    return visit;
+  }
 }

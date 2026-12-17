@@ -15,7 +15,8 @@ import { wibDayRange, wibTodayRange, wibTodayStr, buildVisitSearchOR } from '../
 import {
   findValidInduction,
   findAllValidInductionsForVisitor,
-  normalizeIdentityNumber
+  normalizeIdentityNumber,
+  ensureVisitInductionStatus
 } from '../lib/induction.js';
 
 const router = express.Router();
@@ -332,7 +333,8 @@ async function managementRecipients() {
 }
 
 /** Susun seluruh notifikasi untuk sebuah kunjungan. */
-async function notifyCheckIn(visit, req) {
+async function notifyCheckIn(rawVisit, req) {
+  const visit = await ensureVisitInductionStatus(rawVisit);
   const guest = visit.visitor;
   const dept = visit.department?.name || '-';
   const picName = visit.picUser?.name || visit.picNameManual || '-';

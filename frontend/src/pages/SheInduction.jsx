@@ -777,6 +777,7 @@ export default function SheInduction() {
         setSelectedVisit((prev) => ({ ...prev, ...res.visit }));
       }
       loadStats();
+      loadVisits();
       customAlert({
         title: targetStatus === 'COMPLETED' ? 'Induction Selesai' : 'Status Diperbarui',
         message: res.message || 'Status Safety Induction berhasil diperbarui.',
@@ -840,6 +841,7 @@ export default function SheInduction() {
           <button
             onClick={() => {
               loadStats();
+      loadVisits();
               loadVisits();
             }}
             className="btn-ghost text-xs py-2 px-3 rounded-xl min-h-[38px] font-semibold text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-800"
