@@ -113,6 +113,13 @@ export const FEATURES = [
     defaultRoles: ['ADMIN', 'PIC']
   },
   {
+    key: 'visit.barcode',
+    label: 'Lihat & kirim ulang barcode',
+    group: 'Data Kunjungan',
+    description: 'Melihat, mengunduh, membagikan, dan mengirim ulang barcode Check-In & Check-Out kunjungan departemen sendiri.',
+    defaultRoles: ['ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT']
+  },
+  {
     key: 'report.export',
     label: 'Unduh laporan CSV',
     group: 'Laporan',

@@ -2140,8 +2140,8 @@ function findTokenByType(visit, type) {
 
 router.get('/:id/barcode', authenticate, async (req, res) => {
   try {
-    if (!req.user.features?.['page.visits']) {
-      return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
+    if (!req.user.features?.['page.visits'] || !req.user.features?.['visit.barcode']) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses fitur Lihat & Kirim Ulang Barcode' });
     }
     const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
     if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
@@ -2214,8 +2214,8 @@ router.get('/:id/barcode', authenticate, async (req, res) => {
 
 router.post('/:id/resend-barcode', authenticate, async (req, res) => {
   try {
-    if (!req.user.features?.['page.visits']) {
-      return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
+    if (!req.user.features?.['page.visits'] || !req.user.features?.['visit.barcode']) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses fitur Lihat & Kirim Ulang Barcode' });
     }
     const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
     if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });

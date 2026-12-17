@@ -49,7 +49,8 @@ export default function Visits() {
   const [barcodeVisit, setBarcodeVisit] = useState(null);
 
   const canViewBarcode = (v) =>
-    user?.role === 'ADMIN' || Boolean(user?.departmentId && v?.department?.id === user.departmentId);
+    can('visit.barcode') &&
+    (user?.role === 'ADMIN' || Boolean(user?.departmentId && v?.department?.id === user.departmentId));
 
   useEffect(() => {
     const paramStatus = searchParams.get('status');
