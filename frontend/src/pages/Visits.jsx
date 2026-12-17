@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2, Download, Share2, User, Briefcase, History } from 'lucide-react';
+import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2, Download, Share2, User, Briefcase, History, Send } from 'lucide-react';
 import { endpoints, errMsg, fmtDateTime, fmtDate, fmtTime, todayISO } from '../lib/api.js';
 import { downloadInvitationPassPng, shareInvitationPass } from '../lib/invitationPassImage.js';
+import { downloadCheckOutPassPng, saveOrShareCheckOutPass } from '../lib/checkoutPassImage.js';
 import StatusBadge, { TYPE_LABEL } from '../components/StatusBadge.jsx';
 import VisitEditModal from '../components/VisitEditModal.jsx';
 import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
@@ -45,6 +46,10 @@ export default function Visits() {
   const [editing, setEditing] = useState(null);
   const [previewPhoto, setPreviewPhoto] = useState(null);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [barcodeVisit, setBarcodeVisit] = useState(null);
+
+  const canViewBarcode = (v) =>
+    user?.role === 'ADMIN' || Boolean(user?.departmentId && v?.department?.id === user.departmentId);
 
   useEffect(() => {
     const paramStatus = searchParams.get('status');
@@ -281,7 +286,19 @@ export default function Visits() {
                 </div>
 
                 {/* Tombol Aksi Mobile */}
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  {canViewBarcode(v) && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setBarcodeVisit(v);
+                      }}
+                      className="btn-ghost py-1.5 px-3 text-xs rounded-lg font-bold text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/70 min-h-[34px]"
+                    >
+                      <QrCode size={13} /> Barcode
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={(e) => {
@@ -337,7 +354,7 @@ export default function Visits() {
                 <th className="th">{t('visits.col_date', 'Tanggal')}</th>
                 <th className="th">{t('visits.col_in', 'Masuk')}</th>
                 <th className="th">{t('visits.col_out', 'Keluar')}</th>
-                {(canEdit || canDelete) && <th className="th text-right">{t('visits.col_action', 'Aksi')}</th>}
+                <th className="th text-right">{t('visits.col_action', 'Aksi')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -345,7 +362,7 @@ export default function Visits() {
                 <tr>
                   <td
                     className="td text-center py-10 text-slate-400 dark:text-slate-500"
-                    colSpan={canEdit || canDelete ? 10 : 9}
+                    colSpan={10}
                   >
                     <Loader2 className="animate-spin inline mr-2" size={16} />
                     Memuat data...
@@ -356,7 +373,7 @@ export default function Visits() {
                 <tr>
                   <td
                     className="td text-center py-10 text-slate-400 dark:text-slate-500"
-                    colSpan={canEdit || canDelete ? 10 : 9}
+                    colSpan={10}
                   >
                     {t('visits.empty', 'Tidak ada data kunjungan.')}
                   </td>
@@ -398,36 +415,46 @@ export default function Visits() {
                     <td className="td text-slate-600 dark:text-slate-400 font-mono text-xs">
                       {v.checkOutAt ? fmtTime(v.checkOutAt) : '-'}
                     </td>
-                    {(canEdit || canDelete) && (
-                      <td className="td">
-                        <div className="flex items-center justify-end gap-1">
-                          {canEdit && (
-                            <button
-                              className="p-1.5 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-                              title="Edit kunjungan"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setEditing(v);
-                              }}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              className="p-1.5 rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
-                              title="Hapus kunjungan"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeRow(v);
-                              }}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                    <td className="td">
+                      <div className="flex items-center justify-end gap-1">
+                        {canViewBarcode(v) && (
+                          <button
+                            className="p-1.5 rounded text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                            title="Lihat & kirim ulang barcode"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setBarcodeVisit(v);
+                            }}
+                          >
+                            <QrCode size={15} />
+                          </button>
+                        )}
+                        {canEdit && (
+                          <button
+                            className="p-1.5 rounded text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                            title="Edit kunjungan"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditing(v);
+                            }}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        )}
+                        {canDelete && (
+                          <button
+                            className="p-1.5 rounded text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                            title="Hapus kunjungan"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              removeRow(v);
+                            }}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
             </tbody>
@@ -462,12 +489,23 @@ export default function Visits() {
           onChanged={load}
           canEdit={canEdit}
           canDelete={canDelete}
+          canViewBarcode={canViewBarcode(detail)}
+          onViewBarcode={() => {
+            setBarcodeVisit(detail);
+            setDetail(null);
+          }}
           onEdit={() => {
             setEditing(detail);
             setDetail(null);
           }}
           onDelete={() => removeRow(detail)}
           onViewPhoto={(url, name, nik) => setPreviewPhoto({ url, name, nik })}
+        />
+      )}
+      {barcodeVisit && (
+        <BarcodeModal
+          visit={barcodeVisit}
+          onClose={() => setBarcodeVisit(null)}
         />
       )}
       {editing && (
@@ -505,7 +543,7 @@ export default function Visits() {
   );
 }
 
-function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, onDelete, onViewPhoto }) {
+function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, canViewBarcode, onViewBarcode, onEdit, onDelete, onViewPhoto }) {
   const { user, can } = useAuth();
   const { t } = useI18n();
   const { prompt, alert: customAlert } = useDialog();
@@ -671,6 +709,15 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, on
         <button className="btn-ghost" onClick={onClose}>
           {t('action.close', 'Tutup')}
         </button>
+        {canViewBarcode && (
+          <button
+            type="button"
+            className="btn-ghost text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/70"
+            onClick={onViewBarcode}
+          >
+            <QrCode size={15} /> Lihat Barcode
+          </button>
+        )}
         {canDelete && (
           <button className="btn-ghost text-red-600 dark:text-red-400" onClick={onDelete}>
             <Trash2 size={15} /> {t('action.delete', 'Hapus')}
@@ -687,6 +734,217 @@ function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, onEdit, on
           </button>
         )}
       </div>
+    </Modal>
+  );
+}
+
+function BarcodeModal({ visit, onClose }) {
+  const { alert: customAlert } = useDialog();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [resending, setResending] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [statusMsg, setStatusMsg] = useState('');
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    endpoints
+      .visitBarcode(visit.id)
+      .then(setData)
+      .catch((e) => setError(errMsg(e, 'Gagal memuat barcode kunjungan')))
+      .finally(() => setLoading(false));
+  }, [visit.id]);
+
+  const canResend = data && !['CHECKED_OUT', 'REJECTED', 'CANCELLED'].includes(data.status);
+  const isCheckOut = data?.tokenType === 'CHECK_OUT';
+
+  const handleDownload = async () => {
+    if (!data?.qrDataUrl) return;
+    const ok = isCheckOut
+      ? await downloadCheckOutPassPng({
+          qrDataUrl: data.qrDataUrl,
+          visitNumber: data.visitNumber,
+          visitorName: data.visitorName,
+          badgeNumber: data.badgeNumber,
+          checkInAt: data.checkInAt
+        })
+      : await downloadInvitationPassPng({
+          qrDataUrl: data.qrDataUrl,
+          passUrl: data.passUrl,
+          visitNumber: data.visitNumber,
+          visitorName: data.visitorName,
+          company: data.company,
+          departmentName: data.departmentName,
+          picName: data.picName,
+          scheduledDate: data.scheduledDate,
+          expectedTime: data.expectedTime,
+          entryGate: data.entryGate,
+          numberOfVisitors: data.numberOfVisitors,
+          destinationArea: data.destinationArea,
+          inductionStatus: data.inductionStatus
+        });
+    if (ok) {
+      setStatusMsg('Barcode berhasil diunduh.');
+      setTimeout(() => setStatusMsg(''), 3000);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!data?.qrDataUrl) return;
+    setSharing(true);
+    try {
+      if (isCheckOut) {
+        await saveOrShareCheckOutPass({
+          qrDataUrl: data.qrDataUrl,
+          visitNumber: data.visitNumber,
+          visitorName: data.visitorName,
+          badgeNumber: data.badgeNumber,
+          checkInAt: data.checkInAt
+        });
+      } else {
+        const res = await shareInvitationPass({
+          qrDataUrl: data.qrDataUrl,
+          passUrl: data.passUrl,
+          visitNumber: data.visitNumber,
+          visitorName: data.visitorName,
+          company: data.company,
+          departmentName: data.departmentName,
+          picName: data.picName,
+          scheduledDate: data.scheduledDate,
+          expectedTime: data.expectedTime,
+          entryGate: data.entryGate,
+          numberOfVisitors: data.numberOfVisitors,
+          destinationArea: data.destinationArea,
+          inductionStatus: data.inductionStatus
+        });
+        if (res.method === 'clipboard') {
+          setStatusMsg('Info & link barcode berhasil disalin ke clipboard.');
+          setTimeout(() => setStatusMsg(''), 3000);
+        }
+      }
+    } finally {
+      setSharing(false);
+    }
+  };
+
+  const handleResend = async () => {
+    setResending(true);
+    try {
+      const res = await endpoints.visitResendBarcode(visit.id);
+      customAlert({
+        title: 'Barcode Terkirim Ulang',
+        message: res.message || 'Barcode berhasil dikirim ulang ke tamu.',
+        type: 'success'
+      });
+    } catch (err) {
+      customAlert({
+        title: 'Gagal Mengirim Ulang',
+        message: errMsg(err, 'Gagal mengirim ulang barcode kunjungan'),
+        type: 'error'
+      });
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <Modal title={`Barcode Kunjungan · ${visit.visitNumber}`} onClose={onClose}>
+      {loading && (
+        <div className="py-12 text-center text-xs text-slate-500 flex flex-col items-center gap-2">
+          <Loader2 size={24} className="animate-spin text-brand-600" />
+          <span>Memuat barcode kunjungan...</span>
+        </div>
+      )}
+
+      {!loading && error && (
+        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 text-xs text-red-700 dark:text-red-300 text-center">
+          {error}
+        </div>
+      )}
+
+      {!loading && data && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-4 text-center space-y-3">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="font-mono text-xs font-bold text-brand-600 dark:text-brand-400">
+                {data.visitNumber}
+              </span>
+              <span className={`text-[10.5px] font-bold px-2.5 py-0.5 rounded-full ${
+                isCheckOut
+                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300'
+                  : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300'
+              }`}>
+                {isCheckOut ? 'BARCODE CHECK-OUT' : 'BARCODE CHECK-IN'}
+              </span>
+            </div>
+
+            <div>
+              <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                {data.visitorName}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {data.company || 'Pribadi / Perorangan'} · {data.departmentName} (PIC: {data.picName})
+              </div>
+            </div>
+
+            <div className="flex justify-center pt-1">
+              <div className="relative p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+                <span className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-brand-600 rounded-tl-lg" />
+                <span className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-brand-600 rounded-tr-lg" />
+                <span className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-brand-600 rounded-bl-lg" />
+                <span className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-brand-600 rounded-br-lg" />
+                <img src={data.qrDataUrl} alt="QR Barcode Kunjungan" className="w-48 h-48 mx-auto" />
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              {isCheckOut
+                ? 'Tunjukkan barcode ini ke petugas Security saat akan keluar pabrik.'
+                : `Tunjukkan barcode ini ke petugas Security di ${data.entryGate || 'POS 1'} saat tiba.`}
+            </p>
+          </div>
+
+          {statusMsg && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs text-emerald-700 dark:text-emerald-300 text-center font-medium">
+              {statusMsg}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleDownload}
+              className="btn-ghost py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              <Download size={14} className="text-brand-600 dark:text-brand-400" />
+              <span>Download</span>
+            </button>
+            <button
+              type="button"
+              disabled={sharing}
+              onClick={handleShare}
+              className="btn-ghost py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              {sharing ? <Loader2 size={14} className="animate-spin" /> : <Share2 size={14} className="text-emerald-600 dark:text-emerald-400" />}
+              <span>Share</span>
+            </button>
+          </div>
+
+          {canResend && (
+            <button
+              type="button"
+              disabled={resending}
+              onClick={handleResend}
+              className="btn-primary w-full py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            >
+              {resending ? <Loader2 size={15} className="animate-spin" /> : <Send size={15} />}
+              <span>{resending ? 'Mengirim ulang...' : 'Kirim Ulang Barcode ke Tamu (WA / Email)'}</span>
+            </button>
+          )}
+        </div>
+      )}
     </Modal>
   );
 }

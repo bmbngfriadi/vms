@@ -2119,6 +2119,259 @@ router.get('/:id', authenticate, async (req, res) => {
 });
 
 // ============================================================
+// BARCODE KUNJUNGAN (KHUSUS DEPARTEMEN TERKAIT / ADMIN)
+// ============================================================
+
+function resolveVisitBarcodeToken(visit) {
+  if (visit.status === 'CHECKED_IN') {
+    const outTok = activeToken(visit, 'CHECK_OUT');
+    if (outTok) return { tokenRow: outTok, tokenType: 'CHECK_OUT' };
+  }
+  const inTok = activeToken(visit, 'CHECK_IN');
+  if (inTok) return { tokenRow: inTok, tokenType: 'CHECK_IN' };
+  const fallback = (visit.tokens || [])[0] || null;
+  return fallback ? { tokenRow: fallback, tokenType: fallback.type || 'CHECK_IN' } : null;
+}
+
+router.get('/:id/barcode', authenticate, async (req, res) => {
+  try {
+    if (!req.user.features?.['page.visits']) {
+      return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
+    }
+    const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
+    if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
+
+    const isAdmin = req.user.role === 'ADMIN';
+    const isSameDept = Boolean(req.user.departmentId && req.user.departmentId === visit.departmentId);
+    if (!isAdmin && !isSameDept) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses untuk melihat barcode departemen lain' });
+    }
+
+    const resolved = resolveVisitBarcodeToken(visit);
+    if (!resolved) {
+      return res.status(404).json({ error: 'Barcode tidak tersedia untuk kunjungan ini' });
+    }
+
+    const url = passUrl(resolved.tokenRow.token, req);
+    const qr = await qrDataUrl(url);
+
+    res.json({
+      ok: true,
+      id: visit.id,
+      visitNumber: visit.visitNumber,
+      visitType: visit.visitType,
+      status: visit.status,
+      tokenType: resolved.tokenType,
+      isUsed: resolved.tokenRow.isUsed,
+      passUrl: url,
+      qrDataUrl: qr,
+      visitorName: visit.visitor?.fullName || '-',
+      company: visit.visitor?.company || null,
+      departmentName: visit.department?.name || '-',
+      picName: visit.picUser?.name || visit.picNameManual || '-',
+      scheduledDate: visit.scheduledDate,
+      expectedTime: visit.expectedTime,
+      entryGate: visit.entryGate || 'POS 1',
+      numberOfVisitors: visit.numberOfVisitors || 1,
+      destinationArea: visit.destinationArea || 'OFFICE',
+      inductionStatus: visit.inductionStatus || 'NOT_REQUIRED',
+      badgeNumber: visit.badgeNumber || null,
+      checkInAt: visit.checkInAt || null,
+      hasPhone: Boolean(visit.visitor?.phone),
+      hasEmail: Boolean(visit.visitor?.email)
+    });
+  } catch (err) {
+    console.error('[Visit Barcode] error:', err.message);
+    res.status(500).json({ error: 'Gagal memuat barcode kunjungan' });
+  }
+});
+
+router.post('/:id/resend-barcode', authenticate, async (req, res) => {
+  try {
+    if (!req.user.features?.['page.visits']) {
+      return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
+    }
+    const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
+    if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
+
+    const isAdmin = req.user.role === 'ADMIN';
+    const isSameDept = Boolean(req.user.departmentId && req.user.departmentId === visit.departmentId);
+    if (!isAdmin && !isSameDept) {
+      return res.status(403).json({ error: 'Anda tidak memiliki akses untuk mengirim ulang barcode departemen lain' });
+    }
+
+    if (['CHECKED_OUT', 'REJECTED', 'CANCELLED'].includes(visit.status)) {
+      return res.status(400).json({ error: 'Barcode tidak dapat dikirim ulang karena kunjungan sudah selesai atau dibatalkan' });
+    }
+
+    const resolved = resolveVisitBarcodeToken(visit);
+    if (!resolved) {
+      return res.status(404).json({ error: 'Barcode tidak tersedia untuk kunjungan ini' });
+    }
+
+    const guest = visit.visitor;
+    if (!guest?.phone && !guest?.email) {
+      return res.status(400).json({ error: 'Tamu tidak memiliki nomor WhatsApp atau alamat email' });
+    }
+
+    const url = passUrl(resolved.tokenRow.token, req);
+    const qrBuf = await qrImageBuffer(url);
+    const deptName = visit.department?.name || '-';
+    const picName = visit.picUser?.name || visit.picNameManual || '-';
+
+    if (resolved.tokenType === 'CHECK_OUT') {
+      if (guest.phone) {
+        notify({
+          visitId: visit.id,
+          recipient: guest.phone,
+          type: 'GUEST_CHECKOUT_PASS',
+          message: msg.guestCheckOutPass({
+            name: guest.fullName,
+            visitNumber: visit.visitNumber,
+            checkInAt: visit.checkInAt,
+            purpose: visit.purpose,
+            guestNames: visit.guestNames,
+            badge: visit.badgeNumber,
+            requiresInduction: !!visit.requiresInduction,
+            inductionStatus: visit.inductionStatus,
+            workDescription: visit.workDescription
+          }),
+          imageBuffer: qrBuf
+        });
+      }
+      if (guest.email) {
+        const tpl = mailTpl.guestCheckOutPassEmail({
+          name: guest.fullName,
+          visitNumber: visit.visitNumber,
+          checkInAt: visit.checkInAt,
+          purpose: visit.purpose,
+          guestNames: visit.guestNames,
+          badge: visit.badgeNumber,
+          passUrl: url,
+          qrBuffer: qrBuf,
+          requiresInduction: !!visit.requiresInduction,
+          inductionStatus: visit.inductionStatus,
+          workDescription: visit.workDescription,
+          entryGate: visit.entryGate || 'POS 1'
+        });
+        notifyEmail({
+          visitId: visit.id,
+          recipient: guest.email,
+          type: 'GUEST_CHECKOUT_PASS',
+          ...tpl
+        });
+      }
+    } else if (visit.visitType === 'PRE_REGISTERED') {
+      if (guest.phone) {
+        notify({
+          visitId: visit.id,
+          recipient: guest.phone,
+          type: 'GUEST_PREREGISTER_PASS',
+          message: msg.guestPreRegisteredPass({
+            name: guest.fullName,
+            company: guest.company,
+            visitNumber: visit.visitNumber,
+            department: deptName,
+            picName,
+            purpose: visit.purpose,
+            date: visit.scheduledDate,
+            time: visit.expectedTime,
+            passUrl: url,
+            guestNames: visit.guestNames,
+            requiresInduction: !!visit.requiresInduction,
+            inductionStatus: visit.inductionStatus,
+            inductionValidUntil: visit.inductionValidUntil,
+            workDescription: visit.workDescription
+          }),
+          imageBuffer: qrBuf
+        });
+      }
+      if (guest.email) {
+        const tpl = mailTpl.guestPreRegisteredPassEmail({
+          name: guest.fullName,
+          company: guest.company,
+          visitNumber: visit.visitNumber,
+          department: deptName,
+          picName,
+          purpose: visit.purpose,
+          date: visit.scheduledDate,
+          time: visit.expectedTime,
+          passUrl: url,
+          guestNames: visit.guestNames,
+          qrBuffer: qrBuf,
+          requiresInduction: !!visit.requiresInduction,
+          inductionStatus: visit.inductionStatus,
+          inductionValidUntil: visit.inductionValidUntil,
+          workDescription: visit.workDescription
+        });
+        notifyEmail({
+          visitId: visit.id,
+          recipient: guest.email,
+          type: 'GUEST_PREREGISTER_PASS',
+          ...tpl
+        });
+      }
+    } else {
+      if (guest.phone) {
+        notify({
+          visitId: visit.id,
+          recipient: guest.phone,
+          type: 'GUEST_WALKIN_PASS',
+          message: msg.guestWalkInPass({
+            name: guest.fullName,
+            company: guest.company,
+            visitNumber: visit.visitNumber,
+            department: deptName,
+            purpose: visit.purpose,
+            passUrl: url,
+            guestNames: visit.guestNames,
+            requiresInduction: !!visit.requiresInduction,
+            inductionStatus: visit.inductionStatus,
+            inductionValidUntil: visit.inductionValidUntil,
+            workDescription: visit.workDescription
+          }),
+          imageBuffer: qrBuf
+        });
+      }
+      if (guest.email) {
+        const tpl = mailTpl.guestWalkInPassEmail({
+          name: guest.fullName,
+          company: guest.company,
+          visitNumber: visit.visitNumber,
+          department: deptName,
+          purpose: visit.purpose,
+          passUrl: url,
+          guestNames: visit.guestNames,
+          qrBuffer: qrBuf,
+          requiresInduction: !!visit.requiresInduction,
+          inductionStatus: visit.inductionStatus,
+          inductionValidUntil: visit.inductionValidUntil,
+          workDescription: visit.workDescription
+        });
+        notifyEmail({
+          visitId: visit.id,
+          recipient: guest.email,
+          type: 'GUEST_WALKIN_PASS',
+          ...tpl
+        });
+      }
+    }
+
+    const sentChannels = [];
+    if (guest.phone) sentChannels.push('WhatsApp');
+    if (guest.email) sentChannels.push('Email');
+
+    res.json({
+      ok: true,
+      message: `Barcode berhasil dikirim ulang ke ${sentChannels.join(' & ')} tamu.`
+    });
+  } catch (err) {
+    console.error('[Visit Resend Barcode] error:', err.message);
+    res.status(500).json({ error: 'Gagal mengirim ulang barcode kunjungan' });
+  }
+});
+
+// ============================================================
 // ADMIN: edit & hapus kunjungan (hak diatur di Manajemen Fitur)
 // ============================================================
 
