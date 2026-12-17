@@ -1623,8 +1623,11 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
       (v) => (v.fullName || '').trim().toLowerCase() === cleanName
     );
 
+    const rawNikInput = identityNumber && !String(identityNumber).includes('*')
+      ? String(identityNumber).replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+      : '';
     let finalPhoto = identityPhoto || null;
-    let finalNik = identityNumber ? String(identityNumber).replace(/\D/g, '') : null;
+    let finalNik = rawNikInput || null;
 
     if (matchedVisitor) {
       if (!finalPhoto) {
@@ -1636,6 +1639,10 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
       if (!finalNik) {
         finalNik = matchedVisitor.identityNumber || null;
       }
+    }
+    if (finalNik && Array.isArray(parsedVisitors?.guestNames) && parsedVisitors.guestNames[0]) {
+      parsedVisitors.guestNames[0].identityNumber = finalNik;
+      if (!parsedVisitors.guestNames[0].identityType) parsedVisitors.guestNames[0].identityType = 'KTP';
     }
 
     let visitor;

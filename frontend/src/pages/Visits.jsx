@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2 } from 'lucide-react';
+import { Plus, Search, X, Loader2, CalendarPlus, Pencil, Trash2, QrCode, ShieldCheck, Eye, RefreshCw, Users, ShieldAlert, HardHat, Building2, CheckCircle2, Download, Share2, User, Briefcase, History } from 'lucide-react';
 import { endpoints, errMsg, fmtDateTime, fmtDate, fmtTime, todayISO } from '../lib/api.js';
+import { downloadInvitationPassPng, shareInvitationPass } from '../lib/invitationPassImage.js';
 import StatusBadge, { TYPE_LABEL } from '../components/StatusBadge.jsx';
 import VisitEditModal from '../components/VisitEditModal.jsx';
 import PhotoPreviewModal from '../components/PhotoPreviewModal.jsx';
@@ -730,62 +731,88 @@ function CreateModal({ user, onClose, onCreated }) {
   const [useExistingPhoto, setUseExistingPhoto] = useState(true);
   const [lookupLoading, setLookupLoading] = useState(false);
   const [previewPhotoModal, setPreviewPhotoModal] = useState(false);
+  const lastLookupRef = useRef('');
+  const [shareNote, setShareNote] = useState('');
+  const [sharing, setSharing] = useState(false);
 
   useEffect(() => {
     endpoints.departments().then(setDepartments).catch(() => { });
     endpoints.pics().then(setPics).catch(() => { });
   }, []);
 
-  // Auto-lookup database: jika nama lengkap dan nomor WhatsApp cocok dengan database,
-  // tampilkan foto identitas dan data KTP tamu yang tersimpan tanpa perlu foto/input manual lagi.
+  // Auto-lookup database: sama seperti form Walk-In (cek nama, WA/email, NIK, riwayat kunjungan & validInductions)
   useEffect(() => {
     const trimmedName = (form.fullName || '').trim().toLowerCase();
     const cleanPhone = (form.phone || '').replace(/\D/g, '');
+    const trimmedEmail = (form.email || '').trim().toLowerCase();
+    const hasValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail);
+    const rawNik = (form.identityNumber || '').trim();
+    const manualNik = rawNik && !rawNik.includes('*') && rawNik.length >= 6 ? rawNik.toUpperCase() : '';
 
-    if (trimmedName.length < 3 || cleanPhone.length < 8) {
+    if (trimmedName.length < 3 || (cleanPhone.length < 8 && !hasValidEmail)) {
       if (returningVisitor) {
         setReturningVisitor(null);
         setUseExistingPhoto(false);
-        setForm((curr) => ({ ...curr, identityPhoto: '' }));
+        lastLookupRef.current = '';
       }
       return;
     }
+
+    const lookupKey = `${trimmedName}|${cleanPhone}|${hasValidEmail ? trimmedEmail : ''}|${manualNik}`;
+    if (lastLookupRef.current === lookupKey) return;
 
     const timer = setTimeout(async () => {
       setLookupLoading(true);
       try {
         const res = await endpoints.publicLookupVisitor({
           fullName: form.fullName,
-          phone: form.phone
+          phone: cleanPhone.length >= 8 ? form.phone : undefined,
+          email: hasValidEmail ? trimmedEmail : undefined,
+          identityNumber: manualNik || undefined
         });
 
-        if (res?.found && res?.visitor?.identityPhoto) {
-          setReturningVisitor(res.visitor);
-          setUseExistingPhoto(true);
+        if (res?.found && res?.visitor) {
+          const v = res.visitor;
+          const lv = v.lastVisit || null;
+          lastLookupRef.current = `${(v.fullName || '').trim().toLowerCase()}|${(v.phone || '').replace(/\D/g, '')}|${(v.email || '').trim().toLowerCase()}|${manualNik}`;
+          setReturningVisitor(v);
+          setUseExistingPhoto(Boolean(v.hasSavedIdentity));
+
+          const gateVal = lv?.entryGate || 'POS 1';
+          const isStandardGate = gateVal === 'POS 1' || gateVal === 'POS 2';
+
           setForm((curr) => {
-            const nextIdNum = curr.identityNumber || res.visitor.identityNumber || '';
-            const names = [...(curr.guestNames || [emptyGuestEntry()])];
-            if (typeof names[0] === 'object' && names[0]) {
-              names[0] = { ...names[0], identityNumber: nextIdNum };
-            }
+            const nextCount = lv?.numberOfVisitors || curr.numberOfVisitors || 1;
+            const nextGuests = Array.isArray(lv?.guestNames) && lv.guestNames.length > 0
+              ? lv.guestNames.map((g, idx) => ({
+                  ...emptyGuestEntry(),
+                  name: idx === 0 ? (curr.fullName || g.name || '') : (g.name || '')
+                }))
+              : curr.guestNames;
+
             return {
               ...curr,
-              email: curr.email || res.visitor.email || '',
-              identityPhoto: res.visitor.identityPhoto,
-              identityNumber: nextIdNum,
-              company: curr.company || res.visitor.company || '',
-              guestNames: names
+              phone: curr.phone || v.phone || '',
+              email: curr.email || v.email || '',
+              identityNumber: curr.identityNumber || v.identityHint || '',
+              company: curr.company || v.company || '',
+              departmentId: curr.departmentId || lv?.departmentId || '',
+              picUserId: curr.picUserId || (user?.role === 'ADMIN' ? lv?.picUserId || '' : curr.picUserId),
+              purpose: curr.purpose || lv?.purpose || '',
+              destinationArea: lv?.destinationArea || curr.destinationArea || 'OFFICE',
+              workDescription: curr.workDescription || lv?.workDescription || '',
+              entryGate: isStandardGate ? gateVal : 'OTHERS',
+              entryGateOther: isStandardGate ? '' : gateVal,
+              vehiclePlate: curr.vehiclePlate || lv?.vehiclePlate || '',
+              numberOfVisitors: nextCount,
+              guestNames: nextGuests
             };
           });
         } else {
-          // Jika nama atau nomor WA tidak cocok dengan database
           if (returningVisitor) {
             setReturningVisitor(null);
             setUseExistingPhoto(false);
-            setForm((curr) => ({
-              ...curr,
-              identityPhoto: ''
-            }));
+            lastLookupRef.current = '';
           }
         }
       } catch (err) {
@@ -796,12 +823,14 @@ function CreateModal({ user, onClose, onCreated }) {
     }, 450);
 
     return () => clearTimeout(timer);
-  }, [form.fullName, form.phone]);
+  }, [form.fullName, form.phone, form.email, form.identityNumber]);
 
   const set = (k) => (e) => {
     let val = e.target.value;
-    if (k === 'phone' || k === 'identityNumber') {
+    if (k === 'phone') {
       val = val.replace(/\D/g, '');
+    } else if (k === 'identityNumber') {
+      val = val.replace(/[^0-9A-Za-z]/g, '').toUpperCase();
     }
     setForm((curr) => {
       const next = { ...curr, [k]: val };
@@ -949,11 +978,12 @@ function CreateModal({ user, onClose, onCreated }) {
 
     setBusy(true);
     try {
+      const cleanSubmitNik = (form.identityNumber || '').includes('*') ? '' : (form.identityNumber || '').trim();
       const payloadGuestNames = [
         {
           name: form.fullName.trim(),
           identityType: 'KTP',
-          identityNumber: (form.identityNumber || '').trim()
+          identityNumber: cleanSubmitNik
         }
       ];
       for (let i = 1; i < visitorsCount; i++) {
@@ -965,6 +995,7 @@ function CreateModal({ user, onClose, onCreated }) {
 
       const data = await endpoints.createVisit({
         ...form,
+        identityNumber: cleanSubmitNik || form.identityNumber,
         numberOfVisitors: visitorsCount,
         guestNames: payloadGuestNames,
         picUserId: form.picUserId || undefined
@@ -978,17 +1009,183 @@ function CreateModal({ user, onClose, onCreated }) {
   };
 
   if (created) {
+    const selectedDeptName =
+      created.department?.name ||
+      departments.find((d) => d.id === form.departmentId)?.name ||
+      '-';
+    const selectedPicName =
+      created.picName ||
+      pics.find((p) => p.id === (form.picUserId || user?.id))?.name ||
+      user?.name ||
+      '-';
+    const resolvedGate =
+      form.entryGate === 'OTHERS' ? (form.entryGateOther || 'Others') : (created.entryGate || form.entryGate || 'POS 1');
+
+    const invitationInfo = {
+      qrDataUrl: created.qrDataUrl,
+      passUrl: created.passUrl,
+      visitNumber: created.visitNumber,
+      visitorName: created.visitorName || form.fullName,
+      company: created.company || form.company,
+      departmentName: selectedDeptName,
+      picName: selectedPicName,
+      scheduledDate: created.scheduledDate || form.scheduledDate,
+      expectedTime: created.expectedTime || form.expectedTime || '09:00',
+      entryGate: resolvedGate,
+      numberOfVisitors: created.numberOfVisitors || form.numberOfVisitors || 1,
+      destinationArea: created.destinationArea || form.destinationArea,
+      inductionStatus: created.inductionStatus
+    };
+
+    const handleDownloadPass = async () => {
+      const ok = await downloadInvitationPassPng(invitationInfo);
+      if (ok) {
+        setShareNote('Kartu undangan PNG berhasil diunduh.');
+        setTimeout(() => setShareNote(''), 3000);
+      }
+    };
+
+    const handleSharePass = async () => {
+      setSharing(true);
+      try {
+        const res = await shareInvitationPass(invitationInfo);
+        if (res.method === 'clipboard') {
+          setShareNote('Info & link undangan berhasil disalin ke clipboard.');
+        } else if (res.method === 'share_file' || res.method === 'share_text') {
+          setShareNote('Undangan berhasil dibagikan.');
+        } else if (res.method === 'download') {
+          setShareNote('Kartu undangan berhasil diunduh untuk dibagikan.');
+        }
+        setTimeout(() => setShareNote(''), 3000);
+      } finally {
+        setSharing(false);
+      }
+    };
+
+    const isPlant = invitationInfo.destinationArea === 'PLANT_WORK';
+    const isInducted = invitationInfo.inductionStatus === 'COMPLETED';
+
     return (
-      <Modal title="Janji Temu Dibuat" onClose={onCreated}>
-        <div className="text-center">
-          <p className="text-sm text-slate-600 dark:text-slate-300">
-            Undangan dan barcode telah dikirim ke WhatsApp tamu.
-          </p>
-          <div className="mt-4 inline-block p-3 bg-white rounded-lg border border-slate-200">
-            <img src={created.qrDataUrl} alt="Barcode" className="w-48 h-48" />
+      <Modal title="Undangan Kunjungan Resmi" onClose={onCreated}>
+        <div className="space-y-4">
+          {/* Desain Kartu Undangan Premium */}
+          <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
+            {/* Header Merah Korporat */}
+            <div className="bg-gradient-to-br from-red-900 via-brand-700 to-brand-600 px-5 py-4 text-center relative overflow-hidden">
+              <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-white/10 pointer-events-none" />
+              <div className="absolute -left-6 -bottom-6 w-20 h-20 rounded-full bg-white/10 pointer-events-none" />
+              <div className="relative z-10">
+                <div className="text-xs font-extrabold tracking-widest uppercase text-white">
+                  PT Cemindo Gemilang Tbk
+                </div>
+                <div className="text-[11px] text-white/85 mt-0.5">
+                  Semen Merah Putih · Plant Batam
+                </div>
+                <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-950/35 border border-amber-200/50 text-[10.5px] font-bold tracking-wider uppercase text-amber-200">
+                  <QrCode size={12} />
+                  <span>Official Visitor Pass</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 sm:p-5 space-y-4 text-center">
+              {/* Nama Tamu & No Kunjungan */}
+              <div>
+                <div className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-tight">
+                  {invitationInfo.visitorName}
+                </div>
+                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {invitationInfo.company || 'Pribadi / Perorangan'}
+                </div>
+                <div className="mt-2 inline-block px-3 py-1 rounded-full bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 font-mono text-xs font-bold text-brand-700 dark:text-brand-300">
+                  {invitationInfo.visitNumber}
+                </div>
+              </div>
+
+              {/* Ringkasan Detail 2x2 */}
+              <div className="grid grid-cols-2 gap-2.5 text-left p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 text-xs">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Jadwal</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {fmtDate(invitationInfo.scheduledDate)} · {invitationInfo.expectedTime} WIB
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Departemen & PIC</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {invitationInfo.departmentName} ({invitationInfo.picName})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Gerbang & Tamu</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    {invitationInfo.entryGate} · {invitationInfo.numberOfVisitors} Orang
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Area & Status K3</span>
+                  {isPlant ? (
+                    isInducted ? (
+                      <span className="inline-flex items-center gap-1 font-bold text-emerald-700 dark:text-emerald-400">
+                        <CheckCircle2 size={12} /> INDUCTED
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">
+                        Pabrik · Wajib Induction K3
+                      </span>
+                    )
+                  ) : (
+                    <span className="font-semibold text-blue-700 dark:text-blue-400">
+                      Kantor · Induction Barcode SHE
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Bingkai QR Code */}
+              <div className="flex flex-col items-center">
+                <div className="relative p-3.5 bg-white rounded-2xl border-2 border-slate-200 shadow-sm">
+                  <span className="absolute top-0 left-0 w-4 h-4 border-t-4 border-l-4 border-brand-600 rounded-tl-lg" />
+                  <span className="absolute top-0 right-0 w-4 h-4 border-t-4 border-r-4 border-brand-600 rounded-tr-lg" />
+                  <span className="absolute bottom-0 left-0 w-4 h-4 border-b-4 border-l-4 border-brand-600 rounded-bl-lg" />
+                  <span className="absolute bottom-0 right-0 w-4 h-4 border-b-4 border-r-4 border-brand-600 rounded-br-lg" />
+                  <img src={created.qrDataUrl} alt="Barcode Undangan" className="w-48 h-48 sm:w-52 sm:h-52 mx-auto" />
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2.5">
+                  Undangan &amp; barcode juga telah dikirim otomatis ke WhatsApp/Email tamu.
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="mt-3 font-mono text-sm font-semibold text-slate-800 dark:text-slate-100">{created.visitNumber}</div>
-          <button className="btn-primary w-full mt-5" onClick={onCreated}>
+
+          {shareNote && (
+            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-xs text-emerald-700 dark:text-emerald-300 text-center font-medium">
+              {shareNote}
+            </div>
+          )}
+
+          {/* Tombol Download & Share */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={handleDownloadPass}
+              className="btn-ghost py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Download size={15} className="text-brand-600 dark:text-brand-400" />
+              <span>Download</span>
+            </button>
+            <button
+              type="button"
+              disabled={sharing}
+              onClick={handleSharePass}
+              className="btn-ghost py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 flex items-center justify-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              {sharing ? <Loader2 size={15} className="animate-spin" /> : <Share2 size={15} className="text-emerald-600 dark:text-emerald-400" />}
+              <span>Share</span>
+            </button>
+          </div>
+
+          <button className="btn-primary w-full py-2.5 rounded-xl text-xs sm:text-sm font-bold" onClick={onCreated}>
             Selesai
           </button>
         </div>
@@ -1064,45 +1261,60 @@ function CreateModal({ user, onClose, onCreated }) {
 
                 <div className="flex items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900/80 p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60">
                   <div className="flex items-center gap-3 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPhotoModal(true)}
-                      className="relative group shrink-0 cursor-pointer overflow-hidden rounded-xl border border-emerald-300 dark:border-emerald-700 shadow-xs"
-                      title="Klik untuk melihat foto lebih besar"
-                    >
-                      <img
-                        src={form.identityPhoto || returningVisitor.identityPhoto}
-                        alt="Foto Identitas Tersimpan"
-                        className="w-16 h-12 sm:w-20 sm:h-14 object-cover group-hover:scale-105 transition-transform"
-                      />
-                      <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                        <Eye size={15} />
+                    {form.identityPhoto ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPhotoModal(true)}
+                        className="relative group shrink-0 cursor-pointer overflow-hidden rounded-xl border border-emerald-300 dark:border-emerald-700 shadow-xs"
+                        title="Klik untuk melihat foto lebih besar"
+                      >
+                        <img
+                          src={form.identityPhoto}
+                          alt="Foto Identitas Tersimpan"
+                          className="w-16 h-12 sm:w-20 sm:h-14 object-cover group-hover:scale-105 transition-transform"
+                        />
+                        <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                          <Eye size={15} />
+                        </div>
+                      </button>
+                    ) : (
+                      <div
+                        className="w-14 h-11 sm:w-16 sm:h-12 rounded-xl border border-emerald-300 dark:border-emerald-700 bg-emerald-100/80 dark:bg-emerald-900/60 flex items-center justify-center text-emerald-600 dark:text-emerald-300 shrink-0"
+                        title="Identitas tersimpan dan terverifikasi secara aman"
+                      >
+                        <ShieldCheck size={22} />
                       </div>
-                    </button>
+                    )}
 
                     <div className="min-w-0">
                       <p className="text-xs sm:text-[13px] font-bold text-slate-900 dark:text-white truncate">
                         {form.fullName}
                       </p>
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                        {form.identityNumber ? `No. Identitas: ${form.identityNumber}` : 'Foto Identitas Tersedia'}
+                        {form.identityNumber
+                          ? `No. Identitas: ${form.identityNumber}`
+                          : returningVisitor.identityHint
+                          ? `No. Identitas: ${returningVisitor.identityHint}`
+                          : 'Foto Identitas Tersedia'}
                       </p>
                       <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">
-                        ✓ Foto KTP & NIK otomatis terisi, PIC tidak perlu isi manual lagi
+                        ✓ Foto KTP & NIK otomatis digunakan, tidak perlu input manual lagi
                       </p>
                     </div>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewPhotoModal(true)}
-                      className="btn-ghost text-xs p-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1"
-                      title="Lihat foto"
-                    >
-                      <Eye size={14} />
-                      <span className="hidden sm:inline">Lihat</span>
-                    </button>
+                    {form.identityPhoto && (
+                      <button
+                        type="button"
+                        onClick={() => setPreviewPhotoModal(true)}
+                        className="btn-ghost text-xs p-2 sm:px-2.5 sm:py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1"
+                        title="Lihat foto"
+                      >
+                        <Eye size={14} />
+                        <span className="hidden sm:inline">Lihat</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
@@ -1231,58 +1443,105 @@ function CreateModal({ user, onClose, onCreated }) {
             <textarea className="input min-h-[70px]" value={form.purpose} onChange={set('purpose')} required />
           </div>
 
-          {/* Area Kunjungan & Standar K3 */}
-          <div className="sm:col-span-2 w-full min-w-0 space-y-2">
-            <label className="label mb-1">Area / Kategori Aktivitas Tamu *</label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div
-                onClick={() => setForm((c) => ({ ...c, destinationArea: 'OFFICE' }))}
-                className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${form.destinationArea === 'OFFICE'
-                    ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
-                  }`}
-              >
-                <div className="flex items-center gap-2">
-                  <Building2 size={15} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
-                </div>
-              </div>
+          {/* Area Kunjungan & Standar K3 (Disamakan dengan Form Walk-In) */}
+          {(() => {
+            const normPurpose = (form.purpose || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const normWork = (form.workDescription || '').trim().replace(/\s+/g, ' ').toLowerCase();
+            const matchedInduction =
+              form.destinationArea === 'PLANT_WORK' &&
+              returningVisitor?.validInductions?.length > 0 &&
+              normPurpose &&
+              normWork
+                ? returningVisitor.validInductions.find(
+                    (vi) =>
+                      vi.normalizedPurpose === normPurpose &&
+                      vi.normalizedWorkDescription === normWork
+                  )
+                : null;
 
-              <div
-                onClick={() => setForm((c) => ({ ...c, destinationArea: 'PLANT_WORK' }))}
-                className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${form.destinationArea === 'PLANT_WORK'
-                    ? 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-500'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
-                  }`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <HardHat size={15} className={form.destinationArea === 'PLANT_WORK' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-400'} />
-                    <span className="text-xs font-bold text-slate-900 dark:text-white">Area Pabrik / Lapangan</span>
+            return (
+              <div className="sm:col-span-2 w-full min-w-0 space-y-2">
+                <label className="label mb-1">Area / Tujuan Aktivitas di Kawasan Pabrik *</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div
+                    onClick={() => setForm((c) => ({ ...c, destinationArea: 'OFFICE' }))}
+                    className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${form.destinationArea === 'OFFICE'
+                        ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 ring-1 ring-brand-500'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Building2 size={15} className={form.destinationArea === 'OFFICE' ? 'text-brand-600' : 'text-slate-400'} />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">Area Kantor (Office)</span>
+                      </div>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 shrink-0">
+                        {t('register.badge_office_barcode_she', 'Induction via Barcode SHE')}
+                      </span>
+                    </div>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
-                    Wajib Induction K3
-                  </span>
-                </div>
-              </div>
-            </div>
 
-            {form.destinationArea === 'PLANT_WORK' && (
-              <div className="mt-2 p-3 rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
-                  <ShieldAlert size={14} />
-                  <span>Rincian Pekerjaan di Area Pabrik / Lapangan *</span>
+                  <div
+                    onClick={() => setForm((c) => ({ ...c, destinationArea: 'PLANT_WORK' }))}
+                    className={`cursor-pointer p-3 rounded-xl border text-left transition-all ${form.destinationArea === 'PLANT_WORK'
+                        ? matchedInduction
+                          ? 'border-emerald-500 bg-emerald-50/50 dark:bg-emerald-950/30 ring-1 ring-emerald-500'
+                          : 'border-amber-500 bg-amber-50/50 dark:bg-amber-950/30 ring-1 ring-amber-500'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300'
+                      }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <HardHat size={15} className={form.destinationArea === 'PLANT_WORK' ? (matchedInduction ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400') : 'text-slate-400'} />
+                        <span className="text-xs font-bold text-slate-900 dark:text-white">Area Pabrik / Lapangan</span>
+                      </div>
+                      {matchedInduction ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 shrink-0">
+                          {t('register.badge_already_inducted', 'Sudah di Induction')}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 shrink-0">
+                          Wajib Induction K3
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <textarea
-                  className="input min-h-[58px] text-xs py-2 px-3 rounded-lg bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-900/60"
-                  placeholder=""
-                  value={form.workDescription}
-                  onChange={set('workDescription')}
-                  required
-                />
+
+                {form.destinationArea === 'PLANT_WORK' && (
+                  <div className="mt-2 p-3 rounded-xl border border-amber-200/70 dark:border-amber-900/50 bg-amber-50/40 dark:bg-amber-950/20 space-y-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                      <ShieldAlert size={14} />
+                      <span>Rincian Pekerjaan di Area Pabrik / Lapangan *</span>
+                    </div>
+                    <textarea
+                      className="input min-h-[58px] text-xs py-2 px-3 rounded-lg bg-white dark:bg-slate-900 border-amber-200 dark:border-amber-900/60"
+                      placeholder=""
+                      value={form.workDescription}
+                      onChange={set('workDescription')}
+                      required
+                    />
+                    {matchedInduction && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80 flex items-start gap-2">
+                        <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        <div className="text-xs space-y-0.5">
+                          <div className="font-bold text-emerald-800 dark:text-emerald-200">
+                            {t('register.induction_already_title', 'Tamu Sudah di Induction')}
+                          </div>
+                          <p className="text-[11px] text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                            {t(
+                              'register.induction_already_form_desc',
+                              'Data tamu (Nama, WhatsApp, NIK, Keperluan Kunjungan, dan Rincian Pekerjaan) sesuai dengan riwayat Safety Induction sebelumnya.'
+                            )}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            );
+          })()}
 
           {/* Gerbang POS Masuk */}
           <div className="sm:col-span-2 w-full min-w-0 space-y-2">
