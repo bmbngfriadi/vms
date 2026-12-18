@@ -33,35 +33,49 @@ async function main() {
 
   const deptIds = {};
   for (const [name, code] of DEPARTMENTS) {
-    const dept = await prisma.department.upsert({
-      where: { code },
-      update: { name },
-      create: { name, code }
+    let dept = await prisma.department.findFirst({
+      where: { OR: [{ code }, { name }] }
     });
+    if (!dept) {
+      dept = await prisma.department.create({ data: { name, code } });
+    }
     deptIds[code] = dept.id;
   }
 
   for (const u of USERS) {
-    await prisma.user.upsert({
-      where: { email: u.email },
-      update: {
-        name: u.name,
-        username: u.username,
-        role: u.role,
-        phone: u.phone,
-        departmentId: u.dept ? deptIds[u.dept] : null,
-        isActive: true
-      },
-      create: {
-        name: u.name,
-        username: u.username,
-        email: u.email,
-        phone: u.phone,
-        password: await bcrypt.hash(u.password, 10),
-        role: u.role,
-        departmentId: u.dept ? deptIds[u.dept] : null
+    const existing = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: u.email },
+          ...(u.username ? [{ username: u.username }] : [])
+        ]
       }
     });
+
+    if (existing) {
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: {
+          name: u.name,
+          role: u.role,
+          phone: u.phone ?? existing.phone,
+          departmentId: u.dept ? deptIds[u.dept] : existing.departmentId,
+          isActive: true
+        }
+      });
+    } else {
+      await prisma.user.create({
+        data: {
+          name: u.name,
+          username: u.username,
+          email: u.email,
+          phone: u.phone,
+          password: await bcrypt.hash(u.password, 10),
+          role: u.role,
+          departmentId: u.dept ? deptIds[u.dept] : null
+        }
+      });
+    }
   }
 
   const existingRecipients = await prisma.managementRecipient.count();
