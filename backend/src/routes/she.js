@@ -1,7 +1,7 @@
 import express from 'express';
 import prisma from '../db.js';
 import { authenticate, requireFeature } from '../middleware/auth.js';
-import { normalizeGuestNames } from './visits.js';
+import { normalizeGuestNames, VISIT_LITE_SELECT } from './visits.js';
 import { wibDayRange, wibTodayRange, buildVisitSearchOR } from '../lib/visitSearch.js';
 import {
   getInductionValiditySetting,
@@ -242,7 +242,7 @@ router.get('/visits', authenticate, requireFeature('page.she_induction', 'Akses 
     const [rows, defaultSetting] = await Promise.all([
       prisma.visit.findMany({
         where,
-        include: VISIT_INCLUDE,
+        select: VISIT_LITE_SELECT,
         orderBy: { createdAt: 'desc' },
         take: 200
       }),

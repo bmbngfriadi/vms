@@ -95,7 +95,7 @@ export default function Visits() {
   const load = useCallback(() => {
     setLoading(true);
     endpoints
-      .visits({ status, date: date || undefined, search: search || undefined, page, limit: 20 })
+      .visits({ status, date: date || undefined, search: search || undefined, page, limit: 20, lite: 1 })
       .then((d) => {
         setRows(d.data);
         setTotal(d.total);
@@ -545,11 +545,26 @@ export default function Visits() {
   );
 }
 
-function DetailModal({ visit, onClose, onChanged, canEdit, canDelete, canViewBarcode, onViewBarcode, onEdit, onDelete, onViewPhoto }) {
+function DetailModal({ visit: initialVisit, onClose, onChanged, canEdit, canDelete, canViewBarcode, onViewBarcode, onEdit, onDelete, onViewPhoto }) {
   const { user, can } = useAuth();
   const { t } = useI18n();
   const { prompt, alert: customAlert } = useDialog();
+  const [visit, setVisit] = useState(initialVisit);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setVisit(initialVisit);
+    let alive = true;
+    endpoints
+      .visit(initialVisit.id)
+      .then((d) => {
+        if (alive && d) setVisit(d);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [initialVisit]);
   const isWaitingOwner = visit.status === 'WAITING_VALIDATION' ? visit.picUserId === user?.id : true;
   const isPicAllowed = user?.role === 'PIC' ? visit.picUserId === user?.id : true;
   const canCancel =

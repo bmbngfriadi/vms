@@ -108,7 +108,7 @@ const VISIT_INCLUDE = {
 };
 
 // Select ringan untuk daftar laporan & ekspor (tanpa base64 identityPhoto dan tokens)
-const VISIT_LITE_SELECT = {
+export const VISIT_LITE_SELECT = {
   id: true,
   visitNumber: true,
   visitType: true,
@@ -2729,7 +2729,7 @@ router.get('/stats/summary', authenticate, requireFeature('page.dashboard', 'Fit
         where: { createdAt: { gte: startOfDay, lte: endOfDay } }
       }),
       prisma.visit.findMany({
-        include: VISIT_INCLUDE,
+        select: VISIT_LITE_SELECT,
         orderBy: { createdAt: 'desc' },
         take: 8
       }),
