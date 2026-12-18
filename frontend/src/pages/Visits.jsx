@@ -51,7 +51,7 @@ export default function Visits() {
   const userDeptId = user?.departmentId || user?.department?.id;
   const canViewBarcode = (v) =>
     can('visit.barcode') &&
-    (user?.role === 'ADMIN' || Boolean(userDeptId && v?.department?.id === userDeptId));
+    ( ['DEV', 'ADMIN'].includes(user?.role) || Boolean(userDeptId && v?.department?.id === userDeptId));
 
   useEffect(() => {
     const paramStatus = searchParams.get('status');
@@ -1011,8 +1011,8 @@ function CreateModal({ user, onClose, onCreated }) {
     company: '',
     identityNumber: '',
     identityPhoto: '',
-    departmentId: user?.role === 'ADMIN' ? '' : user?.departmentId || user?.department?.id || '',
-    picUserId: user?.role === 'ADMIN' ? '' : user?.id || '',
+    departmentId: ['DEV', 'ADMIN'].includes(user?.role) ? '' : user?.departmentId || user?.department?.id || '',
+    picUserId: ['DEV', 'ADMIN'].includes(user?.role) ? '' : user?.id || '',
     purpose: '',
     destinationArea: 'OFFICE',
     entryGate: 'POS 1',
@@ -1099,7 +1099,7 @@ function CreateModal({ user, onClose, onCreated }) {
               identityNumber: curr.identityNumber || v.identityHint || '',
               company: curr.company || v.company || '',
               departmentId: curr.departmentId || lv?.departmentId || '',
-              picUserId: curr.picUserId || (user?.role === 'ADMIN' ? lv?.picUserId || '' : curr.picUserId),
+              picUserId: curr.picUserId || (['DEV', 'ADMIN'].includes(user?.role) ? lv?.picUserId || '' : curr.picUserId),
               purpose: curr.purpose || lv?.purpose || '',
               destinationArea: lv?.destinationArea || curr.destinationArea || 'OFFICE',
               workDescription: curr.workDescription || lv?.workDescription || '',
@@ -1710,22 +1710,22 @@ function CreateModal({ user, onClose, onCreated }) {
           </div>
           <div className="w-full min-w-0">
             <label className="label">
-              PIC {user.role === 'ADMIN' ? '(boleh pilih PIC lain)' : '(Anda)'}
+              PIC {['DEV', 'ADMIN'].includes(user.role) ? '(boleh pilih PIC lain)' : '(Anda)'}
             </label>
             <select
               className="input"
               value={form.picUserId}
               onChange={set('picUserId')}
-              disabled={user.role !== 'ADMIN'}
+              disabled={!['DEV', 'ADMIN'].includes(user.role)}
             >
               <option value="">
-                {user.role === 'ADMIN'
+                {['DEV', 'ADMIN'].includes(user.role)
                   ? form.departmentId && filteredPics.length === 0
                     ? '— Tidak ada PIC aktif di departemen ini —'
                     : '— Pilih PIC —'
                   : user.name}
               </option>
-              {user.role === 'ADMIN' &&
+              {['DEV', 'ADMIN'].includes(user.role) &&
                 filteredPics.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}

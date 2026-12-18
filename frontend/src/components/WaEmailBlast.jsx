@@ -557,6 +557,7 @@ export default function WaEmailBlast({ waStatus, mailStatus, onSent }) {
             <option value="SECURITY">SECURITY</option>
             <option value="MANAGEMENT">MANAGEMENT</option>
             <option value="ADMIN">ADMIN</option>
+            <option value="DEV">DEV</option>
           </select>
           <select
             className="input text-xs"

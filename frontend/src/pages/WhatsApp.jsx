@@ -25,9 +25,10 @@ export default function WhatsApp() {
   const { user } = useAuth();
   const { t } = useI18n();
   const { confirm, alert: customAlert } = useDialog();
-  const isAdmin = user.role === 'ADMIN';
+  const isAdmin = ['DEV', 'ADMIN'].includes(user.role);
 
   const [status, setStatus] = useState(null);
+  const [waTemplates, setWaTemplates] = useState(null);
   const [mailStatus, setMailStatus] = useState(null);
   const [activeTab, setActiveTab] = useState('gateway');
   const [logs, setLogs] = useState([]);
@@ -51,8 +52,32 @@ export default function WhatsApp() {
   const loadStatus = () =>
     endpoints
       .waStatus()
-      .then(setStatus)
+      .then((d) => {
+        setStatus(d);
+        if (d?.provider === 'apicoid' && isAdmin) {
+          endpoints.waTemplates().then(setWaTemplates).catch(() => {});
+        }
+      })
       .catch((e) => setError(errMsg(e, 'Gagal memuat status WhatsApp')));
+
+  const syncTemplates = async () => {
+    setBusyAction('sync_templates');
+    setError('');
+    try {
+      await endpoints.waTemplatesSync();
+      const fresh = await endpoints.waTemplates();
+      setWaTemplates(fresh);
+      customAlert({
+        title: 'Template Disinkronkan',
+        message: 'Daftar template Meta WhatsApp berhasil diperiksa & disinkronkan.',
+        type: 'success'
+      });
+    } catch (err) {
+      setError(errMsg(err, 'Gagal sinkronisasi template'));
+    } finally {
+      setBusyAction(null);
+    }
+  };
 
   const loadMailStatus = () =>
     endpoints
@@ -343,7 +368,14 @@ export default function WhatsApp() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
         <div className="card p-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Status Koneksi</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">Status Koneksi</h2>
+              {status?.provider === 'apicoid' && (
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
+                  Api.co.id WABA
+                </span>
+              )}
+            </div>
             <span
               className={`badge border ${
                 connected
@@ -357,104 +389,183 @@ export default function WhatsApp() {
             </span>
           </div>
 
-          {connected ? (
-            <div className="mt-4 flex items-start gap-2">
-              <CheckCircle2 className="text-emerald-600 dark:text-emerald-400 mt-0.5" size={17} />
-              <div>
-                <div className="text-sm text-slate-700 dark:text-slate-200">Perangkat aktif</div>
-                <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">{status?.phone || '-'}</div>
-              </div>
-            </div>
-          ) : status?.qrDataUrl ? (
-            <div className="mt-4 text-center">
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
-                Buka WhatsApp di HP → Perangkat Tertaut → Tautkan Perangkat, lalu scan QR ini.
-              </p>
-              <div className="inline-block p-2 bg-white rounded-lg border border-slate-200 dark:border-slate-700">
-                <img
-                  src={status.qrDataUrl}
-                  alt="QR WhatsApp"
-                  className="mx-auto w-52 h-52 rounded"
-                />
-              </div>
-              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2">
-                QR diperbarui otomatis setiap ±20 detik.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-2">
-              <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
-                <AlertCircle className="text-amber-500 mt-0.5 shrink-0" size={16} />
-                <p className="text-xs leading-relaxed">
-                  {status?.lastError
-                    ? `Koneksi terputus: ${status.lastError}`
-                    : 'Menunggu QR dari server…'}
-                </p>
-              </div>
-              {status?.lastError && (
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-2">
-                  {t(
-                    'wa.reset_hint',
-                    'Jika koneksi gagal berulang kali, gunakan Reset & Koneksi Ulang untuk menghapus sesi lama dan memindai QR baru.'
-                  )}
-                </p>
-              )}
-            </div>
-          )}
-
-          {isAdmin && (
-            <div className="mt-4 space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  className="btn-ghost text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
-                  onClick={connected ? loadStatus : reconnect}
-                  disabled={busy}
-                >
-                  {busyAction === 'reconnect' ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
-                  {connected ? t('wa.btn_reload', 'Muat Ulang') : t('wa.btn_reconnect', 'Muat Ulang QR')}
-                </button>
-
-                <button
-                  className="btn-ghost text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
-                  onClick={hardRestart}
-                  disabled={busy}
-                >
-                  {busyAction === 'restart' ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
-                  {t('wa.btn_restart', 'Restart Gateway')}
-                </button>
-              </div>
-
+          {status?.provider === 'apicoid' ? (
+            <div className="mt-4 space-y-3">
               {connected ? (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    className="btn text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80 shadow-sm"
-                    onClick={resetAndReconnect}
-                    disabled={busy}
-                  >
-                    {busyAction === 'reset' ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}
-                    {t('wa.btn_reset', 'Reset & Koneksi Ulang')}
-                  </button>
-
-                  <button
-                    className="btn-danger text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
-                    onClick={logout}
-                    disabled={busy}
-                  >
-                    {busyAction === 'logout' ? <Loader2 size={15} className="animate-spin" /> : <Power size={15} />}
-                    {t('wa.btn_logout', 'Putuskan Sesi')}
-                  </button>
+                <div className="flex items-start gap-2">
+                  <CheckCircle2 className="text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" size={17} />
+                  <div>
+                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      Official WhatsApp Business API ({status?.verifiedName || 'WABA'})
+                    </div>
+                    <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                      {status?.phone || '-'} · Lisensi: {status?.licenseStatus || 'ACTIVE'}
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <button
-                  className="btn w-full text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80 shadow-sm"
-                  onClick={resetAndReconnect}
-                  disabled={busy}
-                >
-                  {busyAction === 'reset' ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}
-                  {t('wa.btn_reset', 'Reset & Koneksi Ulang')}
-                </button>
+                <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400">
+                  <AlertCircle size={16} className="mt-0.5 shrink-0" />
+                  <span>{status?.lastError || 'Api.co.id belum terhubung'}</span>
+                </div>
+              )}
+
+              {waTemplates?.templates && (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-1.5">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Template Meta VMS
+                  </div>
+                  <div className="space-y-1 max-h-40 overflow-y-auto">
+                    {waTemplates.templates
+                      .filter((tpl) => (waTemplates.required || []).includes(tpl.template_name || tpl.name))
+                      .map((tpl) => {
+                        const st = String(tpl.status || '').toUpperCase();
+                        return (
+                          <div key={tpl.id} className="flex items-center justify-between text-xs gap-2">
+                            <span className="font-mono text-[11px] text-slate-700 dark:text-slate-200 truncate">
+                              {tpl.template_name || tpl.name}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                st === 'APPROVED'
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                  : st === 'REJECTED'
+                                  ? 'bg-red-100 text-red-700 dark:bg-red-950/70 dark:text-red-300'
+                                  : 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300'
+                              }`}
+                            >
+                              {st}
+                            </span>
+                          </div>
+                        );
+                      })}
+                  </div>
+                </div>
+              )}
+
+              {isAdmin && (
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <button
+                    className="btn-ghost text-xs py-2.5 px-3 min-h-[40px] rounded-xl font-bold justify-center"
+                    onClick={reconnect}
+                    disabled={busy}
+                  >
+                    {busyAction === 'reconnect' ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+                    Cek Koneksi
+                  </button>
+                  <button
+                    className="btn-ghost text-xs py-2.5 px-3 min-h-[40px] rounded-xl font-bold justify-center"
+                    onClick={syncTemplates}
+                    disabled={busy}
+                  >
+                    {busyAction === 'sync_templates' ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+                    Sync Template
+                  </button>
+                </div>
               )}
             </div>
+          ) : (
+            <>
+              {connected ? (
+                <div className="mt-4 flex items-start gap-2">
+                  <CheckCircle2 className="text-emerald-600 dark:text-emerald-400 mt-0.5" size={17} />
+                  <div>
+                    <div className="text-sm text-slate-700 dark:text-slate-200">Perangkat aktif</div>
+                    <div className="font-mono text-xs text-slate-500 dark:text-slate-400 mt-0.5">{status?.phone || '-'}</div>
+                  </div>
+                </div>
+              ) : status?.qrDataUrl ? (
+                <div className="mt-4 text-center">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
+                    Buka WhatsApp di HP → Perangkat Tertaut → Tautkan Perangkat, lalu scan QR ini.
+                  </p>
+                  <div className="inline-block p-2 bg-white rounded-lg border border-slate-200 dark:border-slate-700">
+                    <img
+                      src={status.qrDataUrl}
+                      alt="QR WhatsApp"
+                      className="mx-auto w-52 h-52 rounded"
+                    />
+                  </div>
+                  <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2">
+                    QR diperbarui otomatis setiap ±20 detik.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-2">
+                  <div className="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300">
+                    <AlertCircle className="text-amber-500 mt-0.5 shrink-0" size={16} />
+                    <p className="text-xs leading-relaxed">
+                      {status?.lastError
+                        ? `Koneksi terputus: ${status.lastError}`
+                        : 'Menunggu QR dari server…'}
+                    </p>
+                  </div>
+                  {status?.lastError && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-lg px-2.5 py-2">
+                      {t(
+                        'wa.reset_hint',
+                        'Jika koneksi gagal berulang kali, gunakan Reset & Koneksi Ulang untuk menghapus sesi lama dan memindai QR baru.'
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {isAdmin && (
+                <div className="mt-4 space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      className="btn-ghost text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
+                      onClick={connected ? loadStatus : reconnect}
+                      disabled={busy}
+                    >
+                      {busyAction === 'reconnect' ? <Loader2 size={15} className="animate-spin" /> : <RefreshCw size={15} />}
+                      {connected ? t('wa.btn_reload', 'Muat Ulang') : t('wa.btn_reconnect', 'Muat Ulang QR')}
+                    </button>
+
+                    <button
+                      className="btn-ghost text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
+                      onClick={hardRestart}
+                      disabled={busy}
+                    >
+                      {busyAction === 'restart' ? <Loader2 size={15} className="animate-spin" /> : <RotateCcw size={15} />}
+                      {t('wa.btn_restart', 'Restart Gateway')}
+                    </button>
+                  </div>
+
+                  {connected ? (
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        className="btn text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80 shadow-sm"
+                        onClick={resetAndReconnect}
+                        disabled={busy}
+                      >
+                        {busyAction === 'reset' ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}
+                        {t('wa.btn_reset', 'Reset & Koneksi Ulang')}
+                      </button>
+
+                      <button
+                        className="btn-danger text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center"
+                        onClick={logout}
+                        disabled={busy}
+                      >
+                        {busyAction === 'logout' ? <Loader2 size={15} className="animate-spin" /> : <Power size={15} />}
+                        {t('wa.btn_logout', 'Putuskan Sesi')}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="btn w-full text-xs py-2.5 px-3 min-h-[42px] rounded-xl font-bold justify-center border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-950/80 shadow-sm"
+                      onClick={resetAndReconnect}
+                      disabled={busy}
+                    >
+                      {busyAction === 'reset' ? <Loader2 size={15} className="animate-spin" /> : <Unplug size={15} />}
+                      {t('wa.btn_reset', 'Reset & Koneksi Ulang')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
 

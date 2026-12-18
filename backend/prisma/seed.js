@@ -16,6 +16,7 @@ const DEPARTMENTS = [
 ];
 
 const USERS = [
+  { name: 'Developer System', username: 'dev', email: 'dev@cemindo.com', password: 'Batam!234', role: 'DEV', dept: 'IT', phone: null },
   { name: 'Administrator Sistem', username: 'admin', email: 'admin@cemindo.com', password: 'admin123', role: 'ADMIN', dept: 'IT', phone: '6281200000001' },
   { name: 'Agus Pratama', username: 'security.agus', email: 'security.agus@cemindo.com', password: 'security123', role: 'SECURITY', dept: 'HRGA', phone: '6281200000002' },
   { name: 'Bambang Sugiarto', username: 'security.bambang', email: 'security.bambang@cemindo.com', password: 'security123', role: 'SECURITY', dept: 'HRGA', phone: '6281200000003' },

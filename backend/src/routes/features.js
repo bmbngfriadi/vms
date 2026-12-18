@@ -13,7 +13,7 @@ import {
 
 const router = express.Router();
 
-const ROLES = ['ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT'];
+const ROLES = ['DEV', 'ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT'];
 
 const catalog = () => FEATURES.map((f) => ({ ...f, locked: !!f.locked }));
 
@@ -76,6 +76,9 @@ router.put('/users/:userId', authenticate, allow(['ADMIN']), async (req, res) =>
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) return res.status(404).json({ error: 'User tidak ditemukan' });
+    if (user.role === 'DEV') {
+      return res.status(403).json({ error: 'Hak akses akun Developer (DEV) tidak dapat dibatasi' });
+    }
 
     const lockedKeys = FEATURES.filter((f) => f.locked).map((f) => f.key);
     const unknown = Object.keys(input).filter((k) => !isKnownFeature(k));

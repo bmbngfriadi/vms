@@ -453,6 +453,9 @@ export const EXACT_ID_TO_ZH = {
   'ya, putuskan sesi': '确认断开',
   'hapus penerima notifikasi': '删除通知接收人',
   'ya, hapus': '确认删除',
+  'akun developer (dev) selalu memiliki akses penuh': '开发者 (DEV) 账号始终拥有全部权限',
+  'akun superuser tidak dapat dihapus': '超级用户账号无法被删除',
+  'developer (superuser)': '开发者（超级用户）',
   'semen merah putih · sistem konfirmasi': 'Semen Merah Putih · 确认系统',
 
   // === Standee QR Walk-In ===

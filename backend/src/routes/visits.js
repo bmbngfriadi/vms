@@ -257,7 +257,7 @@ function resolveEntryGate(entryGate, entryGateOther) {
 
 function formatVisit(visit, viewer) {
   if (!visit) return null;
-  const canSeeContact = ['ADMIN', 'SECURITY'].includes(viewer?.role);
+  const canSeeContact = ['DEV', 'ADMIN', 'SECURITY'].includes(viewer?.role);
   const checkInToken = activeToken(visit, 'CHECK_IN');
   const checkOutToken = activeToken(visit, 'CHECK_OUT');
 
@@ -1255,7 +1255,7 @@ publicRouter.get('/pass/:token', optionalAuthenticate, async (req, res) => {
       return res.status(410).json({ error: 'Barcode pass telah kedaluwarsa' });
     }
 
-    const canSeePii = ['ADMIN', 'SECURITY'].includes(req.user?.role);
+    const canSeePii = ['DEV', 'ADMIN', 'SECURITY'].includes(req.user?.role);
 
     const visit = tokenRow.visit;
     const tokenType = tokenRow.type; // 'CHECK_IN' | 'CHECK_OUT'
@@ -1594,8 +1594,8 @@ router.post('/', authenticate, requireFeature('visit.create', 'Anda tidak dapat 
     const cleanPhone = normalizePhone(phone);
     if (!cleanPhone) return res.status(400).json({ error: 'Nomor WhatsApp tamu tidak valid' });
 
-    // PIC hanya boleh membuat janji untuk dirinya sendiri; ADMIN boleh memilih PIC lain
-    const resolvedPicId = req.user.role === 'ADMIN' ? picUserId || req.user.id : req.user.id;
+    // PIC hanya boleh membuat janji untuk dirinya sendiri; ADMIN / DEV boleh memilih PIC lain
+    const resolvedPicId = ['DEV', 'ADMIN'].includes(req.user.role) ? picUserId || req.user.id : req.user.id;
     const pic = await prisma.user.findUnique({ where: { id: resolvedPicId } });
     if (!pic || !pic.isActive) return res.status(400).json({ error: 'PIC tidak valid' });
     if (!pic.phone) return res.status(400).json({ error: 'PIC belum memiliki nomor WhatsApp' });
@@ -2148,7 +2148,7 @@ router.get('/:id/barcode', authenticate, async (req, res) => {
     const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
     if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
 
-    const isAdmin = req.user.role === 'ADMIN';
+    const isAdmin = ['DEV', 'ADMIN'].includes(req.user.role);
     const isSameDept = Boolean(req.user.departmentId && req.user.departmentId === visit.departmentId);
     if (!isAdmin && !isSameDept) {
       return res.status(403).json({ error: 'Anda tidak memiliki akses untuk melihat barcode departemen lain' });
@@ -2222,7 +2222,7 @@ router.post('/:id/resend-barcode', authenticate, async (req, res) => {
     const visit = await prisma.visit.findUnique({ where: { id: req.params.id }, include: VISIT_INCLUDE });
     if (!visit) return res.status(404).json({ error: 'Kunjungan tidak ditemukan' });
 
-    const isAdmin = req.user.role === 'ADMIN';
+    const isAdmin = ['DEV', 'ADMIN'].includes(req.user.role);
     const isSameDept = Boolean(req.user.departmentId && req.user.departmentId === visit.departmentId);
     if (!isAdmin && !isSameDept) {
       return res.status(403).json({ error: 'Anda tidak memiliki akses untuk mengirim ulang barcode departemen lain' });
@@ -2828,7 +2828,7 @@ async function handleExcelExport(req, res) {
         const isLeader = g.isLeader || gIdx === 0;
         const guestName = g.name || (isLeader ? (v.visitor?.fullName || '-') : `Tamu ${gIdx + 1}`);
         const guestBadge = g.badge || (isLeader ? (v.badgeNumber || '-') : '-');
-        const canSeePii = ['ADMIN', 'SECURITY'].includes(req.user?.role);
+        const canSeePii = ['DEV', 'ADMIN', 'SECURITY'].includes(req.user?.role);
         const rawIdNum = g.identityNumber || (isLeader ? (v.visitor?.identityNumber || '') : '');
         const maskedOrRawId = canSeePii ? rawIdNum : maskIdentity(rawIdNum);
         const guestIdLabel = maskedOrRawId

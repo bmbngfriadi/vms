@@ -21,13 +21,15 @@ import {
 import BulkImportModal from '../components/BulkImportModal.jsx';
 import { endpoints, errMsg } from '../lib/api.js';
 import { useI18n } from '../lib/i18n.jsx';
+import { useAuth } from '../lib/auth.jsx';
 import { useDialog } from '../lib/dialog.jsx';
 
 const ROLES = [
   ['PIC', 'PIC'],
   ['SECURITY', 'Security'],
   ['MANAGEMENT', 'Management'],
-  ['ADMIN', 'Administrator']
+  ['ADMIN', 'Administrator'],
+  ['DEV', 'Developer (Superuser)']
 ];
 
 export default function Master() {
@@ -485,6 +487,7 @@ function Departments() {
 
 function Users() {
   const { t } = useI18n();
+  const { user: currentUser } = useAuth();
   const { confirm, alert: customAlert } = useDialog();
   const [rows, setRows] = useState([]);
   const [search, setSearch] = useState('');
@@ -692,20 +695,28 @@ function Users() {
               )}
 
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setEditing(u)}
-                  className="btn-ghost py-1.5 px-3 text-xs rounded-lg font-bold text-brand-600 dark:text-brand-400 min-h-[34px]"
-                >
-                  <Pencil size={13} /> Edit Pengguna
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(u)}
-                  className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 min-h-[34px] min-w-[34px] flex items-center justify-center"
-                >
-                  <Trash2 size={15} />
-                </button>
+                {(u.role !== 'DEV' || currentUser?.role === 'DEV') && (
+                  <button
+                    type="button"
+                    onClick={() => setEditing(u)}
+                    className="btn-ghost py-1.5 px-3 text-xs rounded-lg font-bold text-brand-600 dark:text-brand-400 min-h-[34px]"
+                  >
+                    <Pencil size={13} /> Edit Pengguna
+                  </button>
+                )}
+                {u.role !== 'DEV' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDelete(u)}
+                    className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 min-h-[34px] min-w-[34px] flex items-center justify-center"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                ) : (
+                  <span className="text-[10px] font-semibold px-2 py-1 rounded bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300">
+                    Superuser
+                  </span>
+                )}
               </div>
             </div>
           ))}
@@ -766,20 +777,31 @@ function Users() {
                   </td>
                   <td className="td text-right">
                     <div className="flex items-center justify-end gap-2">
-                      <button
-                        className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 p-1 transition-colors"
-                        onClick={() => setEditing(u)}
-                        title="Edit"
-                      >
-                        <Pencil size={15} />
-                      </button>
-                      <button
-                        className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 p-1 transition-colors"
-                        onClick={() => handleDelete(u)}
-                        title="Hapus"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                      {(u.role !== 'DEV' || currentUser?.role === 'DEV') && (
+                        <button
+                          className="text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 p-1 transition-colors"
+                          onClick={() => setEditing(u)}
+                          title="Edit"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      )}
+                      {u.role !== 'DEV' ? (
+                        <button
+                          className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 p-1 transition-colors"
+                          onClick={() => handleDelete(u)}
+                          title="Hapus"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      ) : (
+                        <span
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+                          title="Akun Superuser tidak dapat dihapus"
+                        >
+                          Superuser
+                        </span>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -820,6 +842,7 @@ function Users() {
 
 function UserModal({ user, departments, onClose, onSaved }) {
   const { t } = useI18n();
+  const { user: currentUser } = useAuth();
   const isNew = !user.id;
   const [form, setForm] = useState({
     name: user.name || '',
@@ -911,7 +934,7 @@ function UserModal({ user, departments, onClose, onSaved }) {
             <div>
               <label className="label">{t('master.col_role', 'Role')} *</label>
               <select className="input" value={form.role} onChange={set('role')}>
-                {ROLES.map(([v, l]) => (
+                {ROLES.filter(([v]) => v !== 'DEV' || currentUser?.role === 'DEV' || form.role === 'DEV').map(([v, l]) => (
                   <option key={v} value={v}>
                     {l}
                   </option>

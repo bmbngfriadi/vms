@@ -457,6 +457,9 @@ export const EXACT_ID_TO_EN = {
   'ya, putuskan sesi': 'Yes, Disconnect',
   'hapus penerima notifikasi': 'Delete Notification Recipient',
   'ya, hapus': 'Yes, Delete',
+  'akun developer (dev) selalu memiliki akses penuh': 'Developer (DEV) account always has full access',
+  'akun superuser tidak dapat dihapus': 'Superuser account cannot be deleted',
+  'developer (superuser)': 'Developer (Superuser)',
   'semen merah putih · sistem konfirmasi': 'Semen Merah Putih · Confirmation System',
 
   // === Standee QR Walk-In ===

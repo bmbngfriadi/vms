@@ -128,7 +128,7 @@ router.get('/users', authenticate, allow(['ADMIN']), async (req, res) => {
   res.json(users.map(({ password, ...u }) => u));
 });
 
-const VALID_ROLES = ['ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT'];
+const VALID_ROLES = ['DEV', 'ADMIN', 'SECURITY', 'PIC', 'MANAGEMENT'];
 
 router.post('/users', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
@@ -142,6 +142,9 @@ router.post('/users', authenticate, allow(['ADMIN']), async (req, res) => {
     const resolvedRole = role || 'PIC';
     if (!VALID_ROLES.includes(resolvedRole)) {
       return res.status(400).json({ error: 'Role pengguna tidak valid' });
+    }
+    if (resolvedRole === 'DEV' && req.user.role !== 'DEV') {
+      return res.status(403).json({ error: 'Hanya akun Developer (DEV) yang dapat membuat akun DEV' });
     }
     if (resolvedRole === 'PIC' && !phone) {
       return res.status(400).json({ error: 'PIC wajib memiliki nomor WhatsApp untuk notifikasi' });
@@ -172,9 +175,18 @@ router.post('/users', authenticate, allow(['ADMIN']), async (req, res) => {
 
 router.put('/users/:id', authenticate, allow(['ADMIN']), async (req, res) => {
   try {
+    const target = await prisma.user.findUnique({ where: { id: req.params.id } });
+    if (!target) return res.status(404).json({ error: 'Pengguna tidak ditemukan' });
+    if (target.role === 'DEV' && req.user.role !== 'DEV') {
+      return res.status(403).json({ error: 'Akun Developer (DEV) tidak dapat diubah oleh role lain' });
+    }
+
     const { name, username, email, phone, role, departmentId, isActive, canReceiveVisits, password } = req.body || {};
     if (role && !VALID_ROLES.includes(role)) {
       return res.status(400).json({ error: 'Role pengguna tidak valid' });
+    }
+    if (role === 'DEV' && req.user.role !== 'DEV') {
+      return res.status(403).json({ error: 'Hanya akun Developer (DEV) yang dapat menetapkan role DEV' });
     }
     if (password && String(password).length < 6) {
       return res.status(400).json({ error: 'Password minimal 6 karakter' });
@@ -213,6 +225,9 @@ router.delete('/users/:id', authenticate, allow(['ADMIN']), async (req, res) => 
     }
     const target = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!target) return res.status(404).json({ error: 'Pengguna tidak ditemukan' });
+    if (target.role === 'DEV') {
+      return res.status(403).json({ error: 'Akun Developer (DEV) adalah akun superuser dan tidak dapat dihapus' });
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.visit.updateMany({
@@ -444,6 +459,10 @@ router.post('/users/import', authenticate, allow(['ADMIN']), async (req, res) =>
         });
 
         if (existing) {
+          if (existing.role === 'DEV' && req.user.role !== 'DEV') {
+            errors.push(`Baris ${r}: Akun Developer (DEV) tidak dapat ditimpa`);
+            continue;
+          }
           // UPDATE / TIMPA DATA LAMA
           const updateData = {
             name: name.trim(),

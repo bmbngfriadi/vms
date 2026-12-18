@@ -37,7 +37,7 @@ const VISIT_INCLUDE = {
 };
 
 function formatSheVisit(v, viewer = null, defaultSetting = null) {
-  const canSeePii = ['ADMIN', 'SECURITY'].includes(viewer?.role) || viewer?.department?.code === 'SHE';
+  const canSeePii = ['DEV', 'ADMIN', 'SECURITY'].includes(viewer?.role) || viewer?.department?.code === 'SHE';
   const normalizedGuests = normalizeGuestNames(
     v.guestNames,
     v.visitor?.fullName,
@@ -550,7 +550,7 @@ router.get('/settings', authenticate, requireFeature('page.she_induction', 'Akse
 
 router.post('/settings', authenticate, requireFeature('page.she_induction', 'Akses ditolak'), async (req, res) => {
   try {
-    if (req.user.role !== 'ADMIN' && req.user.department?.code !== 'SHE') {
+    if (!['DEV', 'ADMIN'].includes(req.user.role) && req.user.department?.code !== 'SHE') {
       return res.status(403).json({ error: 'Hanya Admin atau Tim SHE yang dapat mengubah pengaturan notifikasi SHE' });
     }
     const { notificationPhone, notificationEmail, inductionValidityValue, inductionValidityUnit } = req.body || {};

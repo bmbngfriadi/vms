@@ -137,15 +137,19 @@ export const isKnownFeature = (key) => BY_KEY.has(key);
 /** Nilai bawaan sebuah fitur untuk role tertentu. */
 export function defaultFor(key, role) {
   const f = BY_KEY.get(key);
-  return !!f && f.defaultRoles.includes(role);
+  if (!f) return false;
+  if (role === 'DEV') return true;
+  return f.defaultRoles.includes(role);
 }
 
 /**
  * Status efektif sebuah fitur: override per user menang, kecuali fitur locked.
+ * Role DEV selalu memiliki akses penuh ke seluruh fitur.
  */
 export function isEnabled(key, role, overrides = {}) {
   const f = BY_KEY.get(key);
   if (!f) return false;
+  if (role === 'DEV') return true;
   if (f.locked) return f.defaultRoles.includes(role);
   const override = overrides[key];
   if (typeof override === 'boolean') return override;

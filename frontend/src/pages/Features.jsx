@@ -13,6 +13,7 @@ import { endpoints, errMsg } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 
 const ROLE_LABEL = {
+  DEV: 'Developer (Superuser)',
   ADMIN: 'Administrator',
   SECURITY: 'Security',
   PIC: 'PIC',
@@ -196,7 +197,9 @@ export default function Features() {
                     </div>
                     <span
                       className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 border ${
-                        u.role === 'ADMIN'
+                        u.role === 'DEV'
+                          ? 'bg-purple-100 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-900/50'
+                          : u.role === 'ADMIN'
                           ? 'bg-brand-100 text-brand-700 border-brand-200 dark:bg-brand-950/60 dark:text-brand-300 dark:border-brand-900/50'
                           : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
                       }`}
@@ -231,7 +234,7 @@ export default function Features() {
                     : 'Pilih user di kolom kiri untuk mengatur hak fitur.'}
                 </div>
               </div>
-              <button className="btn-primary" onClick={save} disabled={!dirtyKeys.length || saving}>
+              <button className="btn-primary" onClick={save} disabled={!dirtyKeys.length || saving || selected?.role === 'DEV'}>
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
                 Simpan
                 {dirtyKeys.length ? ` (${dirtyKeys.length})` : ''}
@@ -291,12 +294,18 @@ export default function Features() {
                                 type="button"
                                 role="switch"
                                 aria-checked={on}
-                                disabled={f.locked}
+                                disabled={f.locked || selected.role === 'DEV'}
                                 onClick={() => toggle(f)}
-                                title={f.locked ? 'Fitur terkunci mengikuti role' : 'Aktif / nonaktif'}
+                                title={
+                                  selected.role === 'DEV'
+                                    ? 'Akun Developer (DEV) selalu memiliki akses penuh'
+                                    : f.locked
+                                    ? 'Fitur terkunci mengikuti role'
+                                    : 'Aktif / nonaktif'
+                                }
                                 className={`relative w-11 h-6 rounded-full transition-colors ${
                                   on ? 'bg-emerald-500' : 'bg-slate-300 dark:bg-slate-700'
-                                } ${f.locked ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                } ${f.locked || selected.role === 'DEV' ? 'opacity-60 cursor-not-allowed' : ''}`}
                               >
                                 <span
                                   className={`absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow transition-transform ${

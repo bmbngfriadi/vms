@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import prisma from '../db.js';
-import { resolveFeatures, overridesFromRows } from '../lib/features.js';
+import { FEATURE_KEYS, resolveFeatures, overridesFromRows } from '../lib/features.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '12h';
@@ -15,6 +15,9 @@ export function signToken(user) {
 
 /** Peta hak fitur efektif untuk satu user (override per user > bawaan role). */
 export function featuresFor(user) {
+  if (user.role === 'DEV') {
+    return Object.fromEntries(FEATURE_KEYS.map((k) => [k, true]));
+  }
   const overrides = overridesFromRows(user.featureOverrides || []);
   const map = resolveFeatures(user.role, overrides);
   // User di Departemen SHE otomatis memiliki akses menu Induction SHE dan verifikasinya
@@ -83,10 +86,11 @@ export async function optionalAuthenticate(req, _res, next) {
   next();
 }
 
-/** Role gate: allow(['ADMIN', 'SECURITY']) */
+/** Role gate: allow(['ADMIN', 'SECURITY']) — DEV selalu diizinkan */
 export function allow(roles) {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Tidak terautentikasi' });
+    if (req.user.role === 'DEV') return next();
     if (!roles.includes(req.user.role)) {
       return res.status(403).json({ error: 'Anda tidak memiliki akses untuk aksi ini' });
     }
@@ -97,11 +101,12 @@ export function allow(roles) {
 /**
  * Gate berbasis fitur: requireFeature('visit.edit').
  * Bawaan mengikuti role, tapi bisa diubah per user dari halaman Manajemen Fitur.
- * Pasang setelah authenticate().
+ * Role DEV selalu diizinkan. Pasang setelah authenticate().
  */
 export function requireFeature(key, message = 'Fitur ini tidak aktif untuk akun Anda') {
   return (req, res, next) => {
     if (!req.user) return res.status(401).json({ error: 'Tidak terautentikasi' });
+    if (req.user.role === 'DEV') return next();
     const enabled = req.user.features ? req.user.features[key] : false;
     if (!enabled) return res.status(403).json({ error: message });
     next();
