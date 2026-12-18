@@ -107,6 +107,53 @@ const VISIT_INCLUDE = {
   tokens: { orderBy: { createdAt: 'desc' } }
 };
 
+// Select ringan untuk daftar laporan & ekspor (tanpa base64 identityPhoto dan tokens)
+const VISIT_LITE_SELECT = {
+  id: true,
+  visitNumber: true,
+  visitType: true,
+  status: true,
+  departmentId: true,
+  picUserId: true,
+  picNameManual: true,
+  purpose: true,
+  scheduledDate: true,
+  expectedTime: true,
+  numberOfVisitors: true,
+  guestNames: true,
+  vehiclePlate: true,
+  badgeNumber: true,
+  checkInAt: true,
+  checkOutAt: true,
+  cancelReason: true,
+  note: true,
+  destinationArea: true,
+  entryGate: true,
+  workDescription: true,
+  requiresInduction: true,
+  inductionStatus: true,
+  inductionAt: true,
+  inductionValidUntil: true,
+  inductionNotes: true,
+  createdAt: true,
+  updatedAt: true,
+  visitor: {
+    select: {
+      id: true,
+      fullName: true,
+      phone: true,
+      email: true,
+      company: true,
+      identityNumber: true
+    }
+  },
+  department: { select: { id: true, name: true, code: true } },
+  picUser: { select: { id: true, name: true, phone: true, email: true } },
+  checkInBy: { select: { id: true, name: true } },
+  checkOutBy: { select: { id: true, name: true } },
+  inductionBy: { select: { id: true, name: true } }
+};
+
 const activeToken = (visit, type) => {
   const list = (visit.tokens || []).filter((t) => t.type === type && !t.isUsed);
   return list.length ? list[0] : null;
@@ -2026,9 +2073,12 @@ router.get('/', authenticate, async (req, res) => {
       return res.status(403).json({ error: 'Fitur Data Kunjungan tidak aktif untuk akun Anda' });
     }
 
-    const { status, date, startDate, endDate, search, departmentId, page = 1, limit = 25 } = req.query;
+    const { status, date, startDate, endDate, search, departmentId, page = 1, limit = 25, lite, includeStats } = req.query;
     const take = Math.min(Math.max(parseInt(limit, 10) || 25, 1), 1000);
-    const skip = (Math.max(parseInt(page, 10) || 1, 1) - 1) * take;
+    const currentPage = Math.max(parseInt(page, 10) || 1, 1);
+    const skip = (currentPage - 1) * take;
+    const isLite = lite === '1' || lite === 'true';
+    const wantStats = includeStats === '1' || includeStats === 'true';
 
     const where = {};
     if (req.user.role === 'PIC') {
@@ -2077,30 +2127,77 @@ router.get('/', authenticate, async (req, res) => {
       where.AND = andClauses;
     }
 
-    const [rows, totalVisits, aggr] = await Promise.all([
-      prisma.visit.findMany({
-        where,
-        include: VISIT_INCLUDE,
-        orderBy: { createdAt: 'desc' },
-        take,
-        skip
-      }),
+    const listQuery = isLite
+      ? prisma.visit.findMany({
+          where,
+          select: VISIT_LITE_SELECT,
+          orderBy: { createdAt: 'desc' },
+          take,
+          skip
+        })
+      : prisma.visit.findMany({
+          where,
+          include: VISIT_INCLUDE,
+          orderBy: { createdAt: 'desc' },
+          take,
+          skip
+        });
+
+    const onsiteQuery = wantStats
+      ? where.status && where.status !== 'CHECKED_IN'
+        ? Promise.resolve({ _sum: { numberOfVisitors: 0 } })
+        : prisma.visit.aggregate({
+            where: { ...where, status: 'CHECKED_IN' },
+            _sum: { numberOfVisitors: true }
+          })
+      : Promise.resolve(null);
+
+    const durationQuery = wantStats
+      ? prisma.visit.findMany({
+          where: { ...where, checkInAt: { not: null } },
+          select: { checkInAt: true, checkOutAt: true }
+        })
+      : Promise.resolve(null);
+
+    const [rows, totalVisits, aggr, onsiteAggr, durationRows] = await Promise.all([
+      listQuery,
       prisma.visit.count({ where }),
       prisma.visit.aggregate({
         where,
         _sum: { numberOfVisitors: true }
-      })
+      }),
+      onsiteQuery,
+      durationQuery
     ]);
 
     const totalVisitors = aggr._sum?.numberOfVisitors || totalVisits;
+    let summary;
+    if (wantStats) {
+      const nowMs = Date.now();
+      let avgDurationMinutes = null;
+      if (durationRows && durationRows.length > 0) {
+        const totalMins = durationRows.reduce((acc, r) => {
+          const endMs = r.checkOutAt ? new Date(r.checkOutAt).getTime() : nowMs;
+          return acc + Math.max(0, Math.floor((endMs - new Date(r.checkInAt).getTime()) / 60000));
+        }, 0);
+        avgDurationMinutes = Math.round(totalMins / durationRows.length);
+      }
+      summary = {
+        totalVisitors,
+        totalVisits,
+        totalOnsite: onsiteAggr?._sum?.numberOfVisitors || 0,
+        avgDurationMinutes
+      };
+    }
 
     res.json({
       data: rows.map((v) => formatVisit(v, req.user)),
       total: totalVisitors,
       totalVisitors,
       totalVisits,
-      page: Math.max(parseInt(page, 10) || 1, 1),
-      pages: Math.ceil(totalVisits / take) || 1
+      page: currentPage,
+      pages: Math.ceil(totalVisits / take) || 1,
+      ...(summary ? { summary } : {})
     });
   } catch (err) {
     console.error('[Visits] list error:', err.message);
@@ -2703,7 +2800,7 @@ async function handleExcelExport(req, res) {
 
     const rows = await prisma.visit.findMany({
       where,
-      include: VISIT_INCLUDE,
+      select: VISIT_LITE_SELECT,
       orderBy: { createdAt: 'desc' },
       take: 10000
     });

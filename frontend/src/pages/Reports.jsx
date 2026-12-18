@@ -24,29 +24,56 @@ export default function Reports() {
   const [endDate, setEndDate] = useState(todayISO());
   const [status, setStatus] = useState('ALL');
   const [rows, setRows] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pages, setPages] = useState(1);
+  const [summary, setSummary] = useState({
+    totalVisitors: 0,
+    totalVisits: 0,
+    totalOnsite: 0,
+    avgDurationMinutes: null
+  });
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
 
-  const load = () => {
+  const load = (targetPage = page) => {
+    const nextPage = typeof targetPage === 'number' ? targetPage : 1;
     setLoading(true);
+    setError('');
     endpoints
       .visits({
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         status: status && status !== 'ALL' ? status : undefined,
-        limit: 1000,
-        page: 1
+        limit: 50,
+        page: nextPage,
+        lite: 1,
+        includeStats: 1
       })
       .then((res) => {
         const list = res?.data || res?.rows || (Array.isArray(res) ? res : []);
         setRows(list);
+        setPage(res?.page || nextPage);
+        setPages(res?.pages || 1);
+        if (res?.summary) {
+          setSummary(res.summary);
+        } else {
+          setSummary({
+            totalVisitors: res?.totalVisitors ?? list.reduce((a, r) => a + (r.numberOfVisitors || 1), 0),
+            totalVisits: res?.totalVisits ?? list.length,
+            totalOnsite: list.filter((r) => r.status === 'CHECKED_IN').reduce((a, r) => a + (r.numberOfVisitors || 1), 0),
+            avgDurationMinutes: null
+          });
+        }
       })
       .catch((e) => setError(errMsg(e, 'Gagal memuat laporan')))
       .finally(() => setLoading(false));
   };
 
-  useEffect(load, []);
+  useEffect(() => {
+    load(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const downloadExcel = async () => {
     setDownloading(true);
@@ -76,17 +103,12 @@ export default function Reports() {
     }
   };
 
-  const totalVisitorsCount = rows.reduce((acc, r) => acc + (r.numberOfVisitors || 1), 0);
-  const totalOnsite = rows
-    .filter((r) => r.status === 'CHECKED_IN')
-    .reduce((acc, r) => acc + (r.numberOfVisitors || 1), 0);
-  const totalDone = rows
-    .filter((r) => r.status === 'CHECKED_OUT')
-    .reduce((acc, r) => acc + (r.numberOfVisitors || 1), 0);
+  const totalVisitorsCount = summary.totalVisitors;
+  const totalVisitsCount = summary.totalVisits;
+  const totalOnsite = summary.totalOnsite;
   const avgDuration = (() => {
-    const list = rows.filter((r) => r.durationMinutes != null);
-    if (!list.length) return '-';
-    const avg = Math.round(list.reduce((a, r) => a + r.durationMinutes, 0) / list.length);
+    if (summary.avgDurationMinutes == null) return '-';
+    const avg = summary.avgDurationMinutes;
     return `${Math.floor(avg / 60)}j ${avg % 60}m`;
   })();
 
@@ -134,7 +156,7 @@ export default function Reports() {
               <option value="CANCELLED">Dibatalkan</option>
             </select>
           </div>
-          <button className="btn-ghost py-2.5 min-h-[42px] rounded-xl font-bold justify-center" onClick={load}>
+          <button className="btn-ghost py-2.5 min-h-[42px] rounded-xl font-bold justify-center" onClick={() => load(1)}>
             <FileText size={16} /> {t('reports.btn_apply', 'Terapkan Filter')}
           </button>
           {canExport && (
@@ -160,7 +182,7 @@ export default function Reports() {
 
       <div className="card overflow-hidden">
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-800 dark:text-slate-200 flex items-center justify-between">
-          <span>{t('reports.details', 'Rincian Data')} ({totalVisitorsCount} orang tamu / {rows.length} sesi kunjungan)</span>
+          <span>{t('reports.details', 'Rincian Data')} ({totalVisitorsCount} orang tamu / {totalVisitsCount} sesi kunjungan)</span>
         </div>
 
         {/* ================= CARD LIST KHUSUS MOBILE VIEW (< md) ================= */}
@@ -386,13 +408,39 @@ export default function Reports() {
             </tbody>
           </table>
         </div>
+
+        {pages > 1 && (
+          <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+            <span>
+              Halaman <b>{page}</b> dari <b>{pages}</b> ({totalVisitsCount} sesi)
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                className="btn-ghost py-1.5 px-3 text-xs rounded-lg"
+                disabled={loading || page <= 1}
+                onClick={() => load(page - 1)}
+              >
+                Sebelumnya
+              </button>
+              <button
+                type="button"
+                className="btn-ghost py-1.5 px-3 text-xs rounded-lg"
+                disabled={loading || page >= pages}
+                onClick={() => load(page + 1)}
+              >
+                Berikutnya
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {editing && (
         <VisitEditModal
           visit={editing}
           onClose={() => setEditing(null)}
-          onSaved={load}
+          onSaved={() => load(page)}
           onDeleted={(v) => setRows((list) => list.filter((r) => r.id !== v.id))}
         />
       )}
